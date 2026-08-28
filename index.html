@@ -11,6 +11,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;700&family=Noto+Nastaliq+Urdu:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
+  <!-- SheetJS for Native Excel (.xlsx, .xls) Parsing -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
   <style>
     /* ==========================================================================
        1. DESIGN SYSTEM & CSS VARIABLES
@@ -969,10 +972,25 @@
     .badge-low-stock { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
     .badge-out-of-stock { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
     .badge-overstock { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+    .badge-mov-sale { background: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe; }
+    .badge-mov-purchase { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+    .badge-mov-stockin { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+    .badge-mov-stockout { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .badge-mov-adjustment { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+    .badge-mov-stocktake { background: #fdf4ff; color: #86198f; border: 1px solid #f5d0fe; }
+    .badge-mov-import { background: #f0f9ff; color: #0369a1; border: 1px solid #bae6fd; }
+
     [data-theme="dark"] .badge-in-stock { background: rgba(16,185,129,0.15); color: #6ee7b7; border-color: rgba(16,185,129,0.3); }
     [data-theme="dark"] .badge-low-stock { background: rgba(245,158,11,0.15); color: #fcd34d; border-color: rgba(245,158,11,0.3); }
     [data-theme="dark"] .badge-out-of-stock { background: rgba(239,68,68,0.15); color: #fca5a5; border-color: rgba(239,68,68,0.3); }
     [data-theme="dark"] .badge-overstock { background: rgba(59,130,246,0.15); color: #93c5fd; border-color: rgba(59,130,246,0.3); }
+    [data-theme="dark"] .badge-mov-sale { background: rgba(99,102,241,0.18); color: #a5b4fc; border-color: rgba(99,102,241,0.35); }
+    [data-theme="dark"] .badge-mov-purchase { background: rgba(16,185,129,0.18); color: #6ee7b7; border-color: rgba(16,185,129,0.35); }
+    [data-theme="dark"] .badge-mov-stockin { background: rgba(34,197,94,0.18); color: #86efac; border-color: rgba(34,197,94,0.35); }
+    [data-theme="dark"] .badge-mov-stockout { background: rgba(239,68,68,0.18); color: #fca5a5; border-color: rgba(239,68,68,0.35); }
+    [data-theme="dark"] .badge-mov-adjustment { background: rgba(245,158,11,0.18); color: #fcd34d; border-color: rgba(245,158,11,0.35); }
+    [data-theme="dark"] .badge-mov-stocktake { background: rgba(217,70,239,0.18); color: #f0abfc; border-color: rgba(217,70,239,0.35); }
+    [data-theme="dark"] .badge-mov-import { background: rgba(14,165,233,0.18); color: #7dd3fc; border-color: rgba(14,165,233,0.35); }
 
     .table-actions { display: flex; align-items: center; gap: 4px; }
     .btn-action-icon {
@@ -2369,6 +2387,201 @@
         min-height: auto !important;
       }
     }
+
+    /* ==========================================================================
+       IMPORT PRODUCTS MODAL & PREVIEW TABLE CSS
+       ========================================================================== */
+    .import-dropzone {
+      border: 2px dashed var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 24px 16px;
+      text-align: center;
+      background: var(--bg-card-alt, rgba(99, 102, 241, 0.03));
+      cursor: pointer;
+      transition: var(--transition);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .import-dropzone:hover, .import-dropzone.dragover {
+      border-color: var(--primary);
+      background: rgba(99, 102, 241, 0.08);
+      transform: scale(1.005);
+    }
+    .import-dropzone-icon {
+      font-size: 2.2rem;
+      color: var(--primary);
+      filter: drop-shadow(0 2px 8px rgba(99, 102, 241, 0.3));
+    }
+    .import-dropzone-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .import-dropzone-sub {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+    .import-format-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 0.80rem;
+    }
+    .import-format-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .import-chip {
+      background: var(--bg-sidebar, #1e1e2d);
+      color: #fff;
+      font-size: 0.70rem;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-family: monospace;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .import-chip.req {
+      border-left: 3px solid var(--success);
+    }
+    .import-chip.opt {
+      border-left: 3px solid var(--text-muted);
+      opacity: 0.85;
+    }
+    .import-preview-table-wrap {
+      max-height: 220px;
+      overflow-y: auto;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      margin-top: 10px;
+      font-size: 0.76rem;
+    }
+
+    /* ==========================================================================
+       DASHBOARD PRODUCT LEADERBOARD CSS
+       ========================================================================== */
+    .leaderboard-container {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .leaderboard-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 12px;
+      background: var(--bg-card-alt, rgba(0,0,0,0.02));
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      transition: var(--transition);
+      position: relative;
+      overflow: hidden;
+    }
+    .leaderboard-row:hover {
+      border-color: var(--primary);
+      transform: translateX(2px);
+      box-shadow: var(--shadow-sm);
+    }
+    .leaderboard-row.rank-1 {
+      border-color: #f59e0b;
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.09) 0%, var(--bg-card) 100%);
+    }
+    .leaderboard-row.rank-2 {
+      border-color: #94a3b8;
+      background: linear-gradient(90deg, rgba(148, 163, 184, 0.09) 0%, var(--bg-card) 100%);
+    }
+    .leaderboard-row.rank-3 {
+      border-color: #b45309;
+      background: linear-gradient(90deg, rgba(180, 83, 9, 0.09) 0%, var(--bg-card) 100%);
+    }
+    .leaderboard-rank {
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      font-weight: 800;
+      border-radius: var(--radius-sm);
+      flex-shrink: 0;
+    }
+    .leaderboard-progress-bg {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 3px;
+      border-radius: 0 3px 3px 0;
+      transition: width 0.3s ease;
+      opacity: 0.85;
+    }
+    .leaderboard-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      flex: 1;
+    }
+    .leaderboard-title {
+      font-weight: 700;
+      font-size: 0.84rem;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .leaderboard-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.70rem;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+    .leaderboard-metrics {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .leaderboard-segmented-control {
+      display: inline-flex;
+      background: var(--bg-card-alt, rgba(0,0,0,0.05));
+      padding: 3px;
+      border-radius: var(--radius-full);
+      border: 1px solid var(--border-color);
+      gap: 2px;
+    }
+    .leaderboard-segment-btn {
+      padding: 4px 9px;
+      border-radius: var(--radius-full);
+      border: none;
+      background: transparent;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: var(--transition);
+      white-space: nowrap;
+    }
+    .leaderboard-segment-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(99, 102, 241, 0.35);
+    }
+    [data-theme="dark"] .leaderboard-segment-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+    }
   </style>
 </head>
 <body>
@@ -2707,21 +2920,56 @@
               </div>
             </div>
 
-            <!-- Dynamic Stock Movement Grouped Bar Chart -->
+            <!-- Interactive Product Performance Leaderboard (Sales Quantity vs Revenue & Profits) -->
             <div class="chart-card">
-              <div class="chart-card-header">
-                <div class="chart-card-title" data-i18n="chart_movement_title">📊 Stock Movement Velocity (Weekly Flow)</div>
-                <select class="chart-select" id="movementTimeframe" onchange="ChartEngine.renderMovementChart()">
-                  <option value="30">Last 30 Days</option>
-                  <option value="14">Last 14 Days</option>
-                  <option value="7">Last 7 Days</option>
-                </select>
+              <div class="chart-card-header" style="flex-wrap:wrap; gap:10px;">
+                <div>
+                  <div class="chart-card-title" id="dashLeaderboardTitle">🏆 Product Performance Leaderboard</div>
+                  <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">
+                    Ranked products by sales volume, revenue velocity & profit contribution
+                  </div>
+                </div>
+                
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <!-- Product Search Input -->
+                  <div style="position:relative; width:160px;">
+                    <input type="text" id="dashLeaderboardSearch" placeholder="🔍 Search product..." oninput="DashboardManager.renderLeaderboard()" class="search-input" style="padding:4px 22px 4px 8px; font-size:0.74rem; border-radius:var(--radius-md); height:28px; width:100%; border:1px solid var(--border-color); background:var(--bg-input);">
+                    <button type="button" id="btnDashLbClearSearch" onclick="document.getElementById('dashLeaderboardSearch').value=''; DashboardManager.renderLeaderboard();" style="display:none; position:absolute; right:6px; top:50%; transform:translateY(-50%); border:none; background:transparent; cursor:pointer; color:var(--text-muted); font-size:0.72rem; padding:0;" title="Clear search">✕</button>
+                  </div>
+
+                  <!-- Dual-Mode Switcher: Quantity vs Revenue/Profits -->
+                  <div class="leaderboard-segmented-control" id="dashLeaderboardModeSwitcher">
+                    <button type="button" class="leaderboard-segment-btn active" id="btnLbModeQty" onclick="DashboardManager.setLeaderboardMode('qty', this)" title="Rank by sales volume / units sold">
+                      <span>📦 Sales Quantity</span>
+                    </button>
+                    <button type="button" class="leaderboard-segment-btn" id="btnLbModeRev" onclick="DashboardManager.setLeaderboardMode('revenue', this)" title="Rank by gross revenue & net profits">
+                      <span>💰 Revenue & Profit</span>
+                    </button>
+                  </div>
+
+                  <!-- Time Horizon Filter: Today vs This Month vs All Time -->
+                  <select class="select-input" id="dashLeaderboardTimeframe" onchange="DashboardManager.renderLeaderboard()" style="font-weight:600; font-size:0.76rem; padding:4px 8px;">
+                    <option value="month">📅 This Month</option>
+                    <option value="today">⚡ Today</option>
+                    <option value="all">📊 All Time</option>
+                  </select>
+                </div>
               </div>
-              <div class="chart-body" id="stockMovementChartWrap"></div>
-              <div class="chart-footer-metrics">
-                <div style="display:flex; gap:10px;">
-                  <span class="metric-pill-badge" style="background:#ecfdf5; color:#059669;">■ Stock In: <strong id="chartStockInCount">0</strong></span>
-                  <span class="metric-pill-badge" style="background:#fef2f2; color:#dc2626;">■ Stock Out: <strong id="chartStockOutCount">0</strong></span>
+
+              <!-- Dynamic Leaderboard List Body -->
+              <div class="chart-body" id="dashLeaderboardListWrap" style="height:auto; min-height:190px; max-height:290px; overflow-y:auto; padding-right:4px;"></div>
+
+              <div class="chart-footer-metrics" id="dashLeaderboardFooter">
+                <div style="display:flex; gap:10px; flex-wrap:wrap; font-size:0.76rem;">
+                  <span class="metric-pill-badge" style="background:#f5f3ff; color:#7c3aed;">
+                    📦 Sold: <strong id="dashLbTotalQty">0 units</strong>
+                  </span>
+                  <span class="metric-pill-badge" style="background:#ecfdf5; color:#059669;">
+                    💰 Revenue: <strong id="dashLbTotalRev">$0.00</strong>
+                  </span>
+                  <span class="metric-pill-badge" style="background:#ecfdf5; color:#10b981;">
+                    📈 Net Profit: <strong id="dashLbTotalProfit">$0.00</strong>
+                  </span>
                 </div>
               </div>
             </div>
@@ -3084,7 +3332,12 @@
               <p>Manage product catalog, stock counts, images, cost and retail pricing</p>
             </div>
             <div class="catalog-header-actions">
-              <button class="btn btn-outline btn-sm" onclick="ProductManager.exportCSV()" data-i18n="btn_export_csv">Export CSV</button>
+              <button class="btn btn-outline btn-sm" onclick="ProductManager.openImportModal()">
+                <span>📥 Import CSV / Excel</span>
+              </button>
+              <button class="btn btn-outline btn-sm" onclick="ProductManager.exportCSV()" data-i18n="btn_export_csv">
+                <span>📤 Export CSV</span>
+              </button>
               <button class="btn btn-primary btn-sm" onclick="ProductManager.openAddModal()" data-i18n="btn_add_product">+ Add Product</button>
             </div>
           </div>
@@ -3213,7 +3466,7 @@
           <div class="catalog-header">
             <div class="catalog-header-text">
               <h2>📤 Stock Out (Deduct Inventory)</h2>
-              <p>Record stock deductions for damage, expired goods or write-offs</p>
+              <p>Record stock deductions for damage, expired goods or write-offs with live stock validation</p>
             </div>
           </div>
           <div class="chart-card" style="max-width:680px; margin:0 auto;">
@@ -3221,11 +3474,14 @@
               <div class="form-grid">
                 <div class="form-group form-col-full">
                   <label class="form-label">Select Product *</label>
-                  <select class="form-select" id="stockOutProduct" required><option value="">-- Choose Product --</option></select>
+                  <select class="form-select" id="stockOutProduct" required onchange="InventoryManager.onStockOutProductSelect(this)">
+                    <option value="">-- Choose Product --</option>
+                  </select>
+                  <div id="stockOutProductBadge" style="display:none; padding:6px 10px; border-radius:var(--radius-sm); font-size:0.78rem; margin-top:6px;"></div>
                 </div>
                 <div class="form-group">
                   <label class="form-label">Quantity to Remove *</label>
-                  <input type="number" class="form-input" id="stockOutQty" min="1" required placeholder="5" />
+                  <input type="number" class="form-input" id="stockOutQty" min="1" required placeholder="1" oninput="InventoryManager.onStockOutQtyInput(this)" />
                 </div>
                 <div class="form-group">
                   <label class="form-label">Reason *</label>
@@ -3238,7 +3494,7 @@
                 </div>
               </div>
               <div style="margin-top:18px; display:flex; justify-content:flex-end;">
-                <button type="submit" class="btn btn-primary" style="background:#ef4444;">Deduct Stock Out</button>
+                <button type="submit" class="btn btn-primary" id="btnSubmitStockOut" style="background:#ef4444;">Deduct Stock Out</button>
               </div>
             </form>
           </div>
@@ -3308,17 +3564,74 @@
         <section id="view-sales" class="page-view">
           <div class="catalog-header">
             <div class="catalog-header-text">
-              <h2>💳 Sales Orders & Invoicing (POS)</h2>
-              <p>Record customer sales, issue receipts, and print professional invoices</p>
+              <h2>💳 Sales Orders & Invoices (POS)</h2>
+              <p>Search, filter by date range, export invoices, and issue customer receipts</p>
             </div>
             <div class="catalog-header-actions">
+              <button class="btn btn-outline btn-sm" onclick="SalesManager.exportInvoicesCSV()">
+                <span>📥 Export Invoices CSV</span>
+              </button>
               <button class="btn btn-primary btn-sm" onclick="SalesManager.openAddModal()">+ Record New Sale</button>
             </div>
           </div>
+
+          <!-- Interactive Filters & Search Toolbar for Invoices -->
+          <div class="filter-tabs-bar" style="margin-bottom:14px; gap:10px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex:1;">
+              <!-- Real-time Live Search Input -->
+              <div class="search-box" style="flex:1; min-width:200px; max-width:320px;">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="salesSearchInput" placeholder="Search customer or invoice #..." oninput="SalesManager.applyFilters()" style="width:100%;" />
+              </div>
+
+              <!-- Date Horizon Filter Dropdown -->
+              <select class="select-input" id="salesDateFilter" onchange="SalesManager.onDateFilterChange()" style="font-weight:600;">
+                <option value="all">📅 All Dates</option>
+                <option value="today">⚡ Today</option>
+                <option value="month">📅 This Month</option>
+                <option value="year">📊 This Year</option>
+                <option value="custom">🗓️ Custom Date Range...</option>
+              </select>
+
+              <!-- Custom Date Range Inputs (Hidden until 'custom' chosen) -->
+              <div id="salesCustomDateWrap" style="display:none; align-items:center; gap:6px;">
+                <input type="date" class="select-input" id="salesStartDate" onchange="SalesManager.applyFilters()" title="Start Date" />
+                <span style="font-size:0.78rem; color:var(--text-muted);">to</span>
+                <input type="date" class="select-input" id="salesEndDate" onchange="SalesManager.applyFilters()" title="End Date" />
+              </div>
+
+              <!-- Payment Method Filter -->
+              <select class="select-input" id="salesPaymentFilter" onchange="SalesManager.applyFilters()">
+                <option value="all">All Payments</option>
+                <option value="Card">Card</option>
+                <option value="Cash">Cash</option>
+                <option value="Online">Online / Wire</option>
+                <option value="UPI">UPI / Digital</option>
+              </select>
+
+              <button class="btn btn-outline btn-sm" onclick="SalesManager.resetFilters()" title="Reset All Filters">
+                ↺ Reset
+              </button>
+            </div>
+
+            <!-- Invoices Summary Pill -->
+            <div class="stat-pill" id="salesSummaryPill" style="font-weight:600;">
+              Showing <span id="salesFilteredCount">0</span> Invoices • <span id="salesFilteredRevenue" style="color:var(--success);">$0.00</span>
+            </div>
+          </div>
+
           <div class="table-responsive">
             <table class="data-table">
               <thead>
-                <tr><th>Invoice #</th><th>Customer</th><th>Date</th><th>Items</th><th>Total</th><th>Payment</th><th style="text-align:right;">Invoice Action</th></tr>
+                <tr>
+                  <th>Invoice #</th>
+                  <th>Customer</th>
+                  <th>Date & Time</th>
+                  <th>Items</th>
+                  <th>Total Amount</th>
+                  <th>Payment</th>
+                  <th style="text-align:right;">Actions</th>
+                </tr>
               </thead>
               <tbody id="salesTableBody"></tbody>
             </table>
@@ -3371,17 +3684,97 @@
         <section id="view-movements" class="page-view">
           <div class="catalog-header">
             <div class="catalog-header-text">
-              <h2>📜 Stock Movement Audit Log</h2>
-              <p>Every single stock addition, deduction and adjustment</p>
+              <h2>📜 Stock Movement & Audit Log</h2>
+              <p>Filter, search, and audit every stock addition, sale, deduction, and reconciliation</p>
+            </div>
+            <div class="catalog-header-actions">
+              <button class="btn btn-outline btn-sm" onclick="MovementManager.exportCSV()">
+                <span>📥 Export Audit Log (CSV)</span>
+              </button>
             </div>
           </div>
+
+          <!-- Movement Filters & Live Search Toolbar -->
+          <div class="filter-tabs-bar" style="margin-bottom:14px; gap:10px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex:1;">
+              <!-- Real-time Live Search Input -->
+              <div class="search-box" style="flex:1; min-width:200px; max-width:320px;">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="movementSearchInput" placeholder="Search product, SKU, reference..." oninput="MovementManager.applyFilters()" style="width:100%;" />
+              </div>
+
+              <!-- Movement Type Filter -->
+              <select class="select-input" id="movementTypeFilter" onchange="MovementManager.applyFilters()" style="font-weight:600;">
+                <option value="all">⚡ All Movement Types</option>
+                <option value="Sale">💳 Sale (POS Invoices)</option>
+                <option value="Purchase">🛒 Purchase Orders</option>
+                <option value="Stock In">📥 Stock In (Shipments)</option>
+                <option value="Stock Out">📤 Stock Out (Damage/Loss)</option>
+                <option value="Adjustment">⚙️ Stock Adjustments</option>
+                <option value="Stocktake">📝 Stocktake Reconciliations</option>
+                <option value="Initial Stock">📥 Initial / Bulk Imports</option>
+              </select>
+
+              <!-- Flow Direction Filter -->
+              <select class="select-input" id="movementDirectionFilter" onchange="MovementManager.applyFilters()">
+                <option value="all">↕️ Inflow & Outflow</option>
+                <option value="in">🟢 Additions Only (+)</option>
+                <option value="out">🔴 Deductions Only (-)</option>
+              </select>
+
+              <!-- Date Horizon Filter Dropdown -->
+              <select class="select-input" id="movementDateFilter" onchange="MovementManager.onDateFilterChange()" style="font-weight:600;">
+                <option value="all">📅 All Time</option>
+                <option value="today">⚡ Today</option>
+                <option value="month">📅 This Month</option>
+                <option value="year">📊 This Year</option>
+                <option value="custom">🗓️ Custom Range...</option>
+              </select>
+
+              <!-- Custom Date Range Inputs (Hidden until 'custom' chosen) -->
+              <div id="movementCustomDateWrap" style="display:none; align-items:center; gap:6px;">
+                <input type="date" class="select-input" id="movementStartDate" onchange="MovementManager.applyFilters()" title="Start Date" />
+                <span style="font-size:0.78rem; color:var(--text-muted);">to</span>
+                <input type="date" class="select-input" id="movementEndDate" onchange="MovementManager.applyFilters()" title="End Date" />
+              </div>
+
+              <button class="btn btn-outline btn-sm" onclick="MovementManager.resetFilters()" title="Reset All Filters">
+                ↺ Reset
+              </button>
+            </div>
+
+            <!-- Movement Summary Badges Pill -->
+            <div class="stat-pill" id="movementSummaryPill" style="font-weight:600; display:flex; align-items:center; gap:8px;">
+              <span>Showing <strong id="movementFilteredCount">0</strong> events</span>
+              <span>•</span>
+              <span style="color:var(--success); font-weight:700;" id="movementTotalAdded">+0 pcs</span>
+              <span>•</span>
+              <span style="color:var(--danger); font-weight:700;" id="movementTotalDeducted">-0 pcs</span>
+              <span>•</span>
+              <span style="color:var(--primary); font-weight:700;" id="movementNetChange">Net: 0 pcs</span>
+            </div>
+          </div>
+
           <div class="table-responsive">
             <table class="data-table">
               <thead>
-                <tr><th>Timestamp</th><th>Product</th><th>SKU</th><th>Type</th><th>Qty</th><th>Previous → New</th><th>Reference</th></tr>
+                <tr>
+                  <th>Timestamp & Date</th>
+                  <th>Product & SKU</th>
+                  <th>Type</th>
+                  <th style="text-align:center;">Quantity Change</th>
+                  <th style="text-align:center;">Stock Balance Flow</th>
+                  <th>Reference / Audit Note</th>
+                </tr>
               </thead>
               <tbody id="movementsTableBody"></tbody>
             </table>
+          </div>
+
+          <!-- Pagination -->
+          <div class="table-pagination" id="movementPaginationWrap" style="margin-top:10px;">
+            <div id="movementPaginationInfo">Showing movements</div>
+            <div class="pagination-controls" id="movementPaginationBtns"></div>
           </div>
         </section>
 
@@ -3886,7 +4279,12 @@
   <div class="modal-overlay" id="modalSale">
     <div class="modal-card modal-lg">
       <div class="modal-header">
-        <h3>💳 Record Customer Sale</h3>
+        <div>
+          <h3>💳 Record Customer Sale & POS Invoice</h3>
+          <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">
+            🛡️ Live Stock Guard: Invoices cannot exceed available on-hand product inventory.
+          </div>
+        </div>
         <button class="modal-close-btn" onclick="App.closeModal('modalSale')">✕</button>
       </div>
       <form id="saleForm" onsubmit="SalesManager.saveSale(event)">
@@ -3894,43 +4292,71 @@
           <div class="form-grid" style="margin-bottom:14px;">
             <div class="form-group">
               <label class="form-label">Customer Name</label>
-              <input type="text" class="form-input" id="saleCustomer" value="Sophia Bennett" />
+              <input type="text" class="form-input" id="saleCustomer" value="Sophia Bennett" placeholder="Walk-in or Customer Name" required />
             </div>
             <div class="form-group">
               <label class="form-label">Payment Method</label>
               <select class="form-select" id="salePaymentMethod">
-                <option value="Card">Card</option>
-                <option value="Cash">Cash</option>
-                <option value="Online">Online / Wire</option>
+                <option value="Card">💳 Card / POS</option>
+                <option value="Cash">💵 Cash</option>
+                <option value="Online">🌐 Online / Wire</option>
               </select>
             </div>
           </div>
-          <div class="form-grid-3" style="margin-bottom:10px;">
-            <div class="form-group" style="grid-column: span 2;">
-              <label class="form-label">Add Product</label>
-              <select class="form-select" id="saleItemSelect"><option value="">-- Select Product --</option></select>
-            </div>
-            <div class="form-group">
-              <label class="form-label">Quantity</label>
-              <div style="display:flex; gap:6px;">
-                <input type="number" min="1" class="form-input" id="saleItemQty" value="1" style="width:70px;" />
-                <button type="button" class="btn btn-outline" onclick="SalesManager.addItem()">Add</button>
+
+          <!-- Product Selection Card with Live Stock Banner -->
+          <div style="background:var(--bg-card-alt, rgba(0,0,0,0.02)); border:1px solid var(--border-color); border-radius:var(--radius-md); padding:12px; margin-bottom:14px;">
+            <div class="form-grid-3" style="margin-bottom:6px; align-items:flex-end;">
+              <div class="form-group" style="grid-column: span 2;">
+                <label class="form-label" style="font-weight:700;">Select Product to Add *</label>
+                <select class="form-select" id="saleItemSelect" onchange="SalesManager.onSaleProductSelect(this)">
+                  <option value="">-- Choose Product to Sell --</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" style="font-weight:700;">Quantity</label>
+                <div style="display:flex; gap:6px;">
+                  <input type="number" min="1" class="form-input" id="saleItemQty" value="1" style="width:80px; font-weight:700;" oninput="SalesManager.onSaleQtyInput(this)" />
+                  <button type="button" class="btn btn-primary" id="btnSaleAddItem" onclick="SalesManager.addItem()">+ Add to Cart</button>
+                </div>
               </div>
             </div>
+
+            <!-- Dynamic Live Stock Status Indicator -->
+            <div id="saleProductStockBadge" style="display:none; padding:6px 10px; border-radius:var(--radius-sm); font-size:0.78rem; margin-top:4px;"></div>
           </div>
+
+          <!-- Cart Line Items Table with Quantity Adjustments -->
           <div class="table-responsive">
-            <table class="data-table">
-              <thead><tr><th>Product</th><th>Price</th><th>Qty</th><th>Total</th><th></th></tr></thead>
-              <tbody id="saleItemsTableBody"><tr><td colspan="5" style="text-align:center; color:var(--text-muted);">No items added.</td></tr></tbody>
+            <table class="data-table" style="font-size:0.84rem;">
+              <thead>
+                <tr>
+                  <th>Product & SKU</th>
+                  <th>Unit Price</th>
+                  <th style="text-align:center;">On-Hand Stock</th>
+                  <th style="width:130px; text-align:center;">Quantity</th>
+                  <th style="text-align:right;">Total</th>
+                  <th style="width:40px; text-align:center;"></th>
+                </tr>
+              </thead>
+              <tbody id="saleItemsTableBody">
+                <tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:20px;">🛒 No products added to cart yet. Select a product above.</td></tr>
+              </tbody>
             </table>
           </div>
-          <div style="text-align:right; font-size:1.1rem; font-weight:800; margin-top:10px;">
-            Total: <span id="saleGrandTotal" style="color:var(--primary);">$0.00</span>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; padding-top:10px; border-top:1px dashed var(--border-color);">
+            <div style="font-size:0.80rem; color:var(--text-muted);">
+              Total Items in Cart: <strong id="saleCartItemCount" style="color:var(--text-main);">0</strong>
+            </div>
+            <div style="text-align:right; font-size:1.15rem; font-weight:800;">
+              Total: <span id="saleGrandTotal" style="color:var(--primary); font-size:1.25rem;">$0.00</span>
+            </div>
           </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" onclick="App.closeModal('modalSale')">Cancel</button>
-          <button type="submit" class="btn btn-primary">Complete Sale & Issue Invoice</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmitSale">✅ Complete Sale & Generate Invoice</button>
         </div>
       </form>
     </div>
@@ -3996,6 +4422,114 @@
       <div class="modal-footer">
         <button type="button" class="btn btn-outline" onclick="App.closeModal('modalRestoreBackup')">Cancel</button>
         <button type="button" class="btn btn-primary" onclick="BackupManager.importBackup()">Restore</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import Products (CSV / Excel) Modal -->
+  <div class="modal-overlay" id="modalImportProducts">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:1.3rem;">📥</span>
+          <div>
+            <h3 style="margin:0; font-size:1.15rem;">Import Products (CSV / Excel)</h3>
+            <span style="font-size:0.75rem; color:var(--text-muted);">Bulk upload your product catalog from spreadsheet files (.csv, .xlsx, .xls)</span>
+          </div>
+        </div>
+        <button class="modal-close-btn" onclick="App.closeModal('modalImportProducts')">✕</button>
+      </div>
+
+      <div class="modal-body" style="max-height:calc(85vh - 130px); overflow-y:auto; padding:16px;">
+        
+        <!-- Step 1: Format Guidance & Sample Download -->
+        <div class="import-format-box">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:8px;">
+            <div>
+              <strong style="color:var(--text-main); font-size:0.85rem;">📋 Spreadsheet Column Header Requirements:</strong>
+              <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">
+                Your file can be <strong>CSV, TSV, or Excel (.xlsx / .xls)</strong>. The first row must contain column headers:
+              </div>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-xs" onclick="ProductManager.downloadSampleTemplate('csv')">
+                <span>📥 Download CSV Template</span>
+              </button>
+              <button type="button" class="btn btn-outline btn-xs" onclick="ProductManager.downloadSampleTemplate('excel')">
+                <span>📊 Download Excel Template</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="import-format-chips">
+            <span class="import-chip req" title="Required"><strong>Name</strong> (Required)</span>
+            <span class="import-chip opt" title="Optional: Auto-generated if omitted">SKU (Auto if blank)</span>
+            <span class="import-chip opt" title="Optional: Category Department">Category</span>
+            <span class="import-chip req" title="Required: Cost / Buy price"><strong>PurchasePrice</strong> (Cost)</span>
+            <span class="import-chip req" title="Required: Retail / Selling price"><strong>SellingPrice</strong> (Price)</span>
+            <span class="import-chip req" title="Required: On-hand quantity"><strong>CurrentStock</strong> (Qty)</span>
+            <span class="import-chip opt" title="Optional: Minimum threshold">MinStock (Default 5)</span>
+            <span class="import-chip opt" title="Optional: Supplier Name">Supplier</span>
+          </div>
+
+          <div style="margin-top:8px; font-size:0.72rem; color:var(--text-muted); background:var(--bg-card-alt, rgba(0,0,0,0.03)); padding:6px 10px; border-radius:4px; font-family:monospace; overflow-x:auto;">
+            <strong>Example Row:</strong> "Organic Coffee (1kg)","GROC-COF-01","Groceries",12.50,24.00,80,15,"Nestle Co"
+          </div>
+        </div>
+
+        <!-- Step 2: Drag and Drop Upload Area -->
+        <input type="file" id="productImportFileInput" accept=".csv, .tsv, .txt, .xlsx, .xls" style="display:none;" onchange="ProductManager.handleFileSelect(event)" />
+        
+        <div class="import-dropzone" id="importDropzone" onclick="document.getElementById('productImportFileInput').click()" ondragover="ProductManager.handleDragOver(event)" ondragleave="ProductManager.handleDragLeave(event)" ondrop="ProductManager.handleDrop(event)">
+          <div class="import-dropzone-icon">📁</div>
+          <div class="import-dropzone-title" id="dropzoneTitle">Click to choose or drag & drop CSV / Excel spreadsheet</div>
+          <div class="import-dropzone-sub" id="dropzoneSub">Supported formats: .xlsx, .xls, .csv, .tsv, .txt (up to 10MB)</div>
+        </div>
+
+        <!-- Step 3: Live Preview Table (Appears after file is parsed) -->
+        <div id="importPreviewContainer" style="display:none; margin-top:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span class="badge badge-in-stock" id="importValidCountBadge">0 Valid Products</span>
+              <span style="font-size:0.78rem; color:var(--text-muted);" id="importFileNameLabel">file.csv</span>
+            </div>
+            <label style="font-size:0.76rem; display:flex; align-items:center; gap:6px; cursor:pointer; user-select:none;">
+              <input type="checkbox" id="importUpdateExistingChk" checked />
+              <span>Update existing products if SKU matches</span>
+            </label>
+          </div>
+
+          <div class="import-preview-table-wrap">
+            <table class="data-table" style="font-size:0.76rem;">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Product Name</th>
+                  <th>SKU</th>
+                  <th>Category</th>
+                  <th>Cost</th>
+                  <th>Price</th>
+                  <th>Stock</th>
+                  <th>Min</th>
+                  <th>Supplier</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="importPreviewTbody"></tbody>
+            </table>
+          </div>
+          <div style="font-size:0.72rem; color:var(--text-muted); margin-top:4px;" id="importPreviewFootnote">
+            Showing first 10 items.
+          </div>
+        </div>
+
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="App.closeModal('modalImportProducts')">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmImport" onclick="ProductManager.executeImport()" disabled>
+          <span>🚀 Confirm & Import Catalog</span>
+        </button>
       </div>
     </div>
   </div>
@@ -4542,7 +5076,7 @@
         document.documentElement.setAttribute('data-theme', next);
         localStorage.setItem('stockflow_theme', next);
         ChartEngine.renderRevenueChart();
-        ChartEngine.renderMovementChart();
+        DashboardManager.renderLeaderboard();
         ChartEngine.renderDonuts();
       },
 
@@ -4633,7 +5167,7 @@
 
         if (viewId === 'dashboard') {
           ChartEngine.renderRevenueChart();
-          ChartEngine.renderMovementChart();
+          DashboardManager.renderLeaderboard();
           ChartEngine.renderDonuts();
         } else if (viewId === 'analytics') {
           AnalyticsManager.render();
@@ -4645,6 +5179,8 @@
           StocktakeManager.render();
         } else if (viewId === 'reports') {
           ReportManager.render();
+        } else if (viewId === 'movements') {
+          MovementManager.render();
         } else if (viewId === 'alerts') {
           AlertManager.render();
         }
@@ -4835,6 +5371,17 @@
 
     /* DASHBOARD & REALTIME VALUES */
     const DashboardManager = {
+      leaderboardMode: 'qty', // 'qty' or 'revenue'
+
+      setLeaderboardMode(mode, btn) {
+        this.leaderboardMode = mode;
+        const btnQty = document.getElementById('btnLbModeQty');
+        const btnRev = document.getElementById('btnLbModeRev');
+        if (btnQty) btnQty.classList.toggle('active', mode === 'qty');
+        if (btnRev) btnRev.classList.toggle('active', mode === 'revenue');
+        this.renderLeaderboard();
+      },
+
       async render() {
         const products = await DatabaseManager.getAll('products');
         const sales = await DatabaseManager.getAll('sales');
@@ -4889,8 +5436,215 @@
         });
 
         ChartEngine.renderRevenueChart();
-        ChartEngine.renderMovementChart();
+        await this.renderLeaderboard();
         ChartEngine.renderDonuts();
+      },
+
+      async renderLeaderboard() {
+        const wrap = document.getElementById('dashLeaderboardListWrap');
+        if (!wrap) return;
+
+        const products = await DatabaseManager.getAll('products');
+        const sales = await DatabaseManager.getAll('sales');
+
+        const timeframe = document.getElementById('dashLeaderboardTimeframe')?.value || 'month';
+        const mode = this.leaderboardMode || 'qty';
+        const searchInput = document.getElementById('dashLeaderboardSearch');
+        const searchQuery = (searchInput?.value || '').trim().toLowerCase();
+        const clearBtn = document.getElementById('btnDashLbClearSearch');
+        if (clearBtn) clearBtn.style.display = searchQuery ? 'block' : 'none';
+
+        const now = new Date();
+        const curYear = now.getFullYear();
+        const curMonth = now.getMonth();
+        const curDateStr = `${curYear}-${String(curMonth + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+        // Filter sales strictly by timeframe
+        const filteredSales = sales.filter(s => {
+          if (!s.date) return false;
+          const dObj = new Date(s.date);
+          if (isNaN(dObj.getTime())) return false;
+
+          if (timeframe === 'today') {
+            const sDateStr = `${dObj.getFullYear()}-${String(dObj.getMonth() + 1).padStart(2, '0')}-${String(dObj.getDate()).padStart(2, '0')}`;
+            return sDateStr === curDateStr;
+          } else if (timeframe === 'month') {
+            return dObj.getFullYear() === curYear && dObj.getMonth() === curMonth;
+          }
+          return true; // 'all'
+        });
+
+        // Product Cost & Detail Map
+        const costMap = {};
+        const productMap = {};
+        products.forEach(p => {
+          costMap[p.id] = parseFloat(p.purchasePrice) || 0;
+          productMap[p.id] = p;
+        });
+
+        // Aggregate stats per product from filtered sales
+        const productStats = {};
+
+        filteredSales.forEach(sale => {
+          (sale.items || []).forEach(item => {
+            const pid = item.productId || item.id || item.name;
+            if (!productStats[pid]) {
+              const matchedProd = productMap[pid] || products.find(p => p.name === item.name);
+              productStats[pid] = {
+                id: pid,
+                name: item.name || (matchedProd ? matchedProd.name : 'Unknown Product'),
+                sku: item.sku || (matchedProd ? matchedProd.sku : 'SKU'),
+                category: matchedProd ? (matchedProd.category || 'General') : 'General',
+                qty: 0,
+                revenue: 0,
+                cogs: 0,
+                profit: 0
+              };
+            }
+
+            const q = parseInt(item.qty, 10) || 1;
+            const itemPrice = parseFloat(item.price || (item.total ? item.total / q : 0)) || 0;
+            const itemRev = parseFloat(item.total) || (q * itemPrice);
+            const unitCost = costMap[pid] !== undefined ? costMap[pid] : (itemPrice * 0.4);
+            const itemCogs = unitCost * q;
+
+            productStats[pid].qty += q;
+            productStats[pid].revenue += itemRev;
+            productStats[pid].cogs += itemCogs;
+            productStats[pid].profit += (itemRev - itemCogs);
+          });
+        });
+
+        let list = Object.values(productStats);
+
+        // If search query is entered, include matching catalog products even if they had 0 sales in the period
+        if (searchQuery) {
+          const matchedCatalogProducts = products.filter(p => 
+            (p.name && p.name.toLowerCase().includes(searchQuery)) ||
+            (p.sku && p.sku.toLowerCase().includes(searchQuery)) ||
+            (p.category && p.category.toLowerCase().includes(searchQuery))
+          );
+
+          matchedCatalogProducts.forEach(cp => {
+            if (!productStats[cp.id]) {
+              list.push({
+                id: cp.id,
+                name: cp.name,
+                sku: cp.sku || 'SKU',
+                category: cp.category || 'General',
+                qty: 0,
+                revenue: 0,
+                cogs: 0,
+                profit: 0
+              });
+            }
+          });
+
+          // Filter list strictly to query matches
+          list = list.filter(p => 
+            (p.name && p.name.toLowerCase().includes(searchQuery)) ||
+            (p.sku && p.sku.toLowerCase().includes(searchQuery)) ||
+            (p.category && p.category.toLowerCase().includes(searchQuery))
+          );
+        }
+
+        // Update Leaderboard Footer Metrics
+        const totalQty = list.reduce((sum, p) => sum + p.qty, 0);
+        const totalRev = list.reduce((sum, p) => sum + p.revenue, 0);
+        const totalProfit = list.reduce((sum, p) => sum + p.profit, 0);
+
+        const elTotQty = document.getElementById('dashLbTotalQty');
+        const elTotRev = document.getElementById('dashLbTotalRev');
+        const elTotProfit = document.getElementById('dashLbTotalProfit');
+        if (elTotQty) elTotQty.textContent = `${totalQty} units`;
+        if (elTotRev) elTotRev.textContent = App.formatMoney(totalRev);
+        if (elTotProfit) elTotProfit.textContent = App.formatMoney(totalProfit);
+
+        if (list.length === 0) {
+          const tfName = timeframe === 'today' ? "Today" : (timeframe === 'month' ? "This Month" : "All Time");
+          if (searchQuery) {
+            wrap.innerHTML = `
+              <div style="text-align:center; padding:36px 16px; color:var(--text-muted);">
+                <div style="font-size:2rem; margin-bottom:6px;">🔍</div>
+                <div style="font-weight:700; color:var(--text-main); font-size:0.9rem;">No products matching "${searchQuery}"</div>
+                <div style="font-size:0.76rem; margin-top:4px;">Try searching by another product name or SKU code.</div>
+                <button type="button" class="btn btn-secondary btn-sm" style="margin-top:10px; font-size:0.75rem; padding:4px 12px;" onclick="document.getElementById('dashLeaderboardSearch').value=''; DashboardManager.renderLeaderboard();">Clear Search</button>
+              </div>
+            `;
+          } else {
+            wrap.innerHTML = `
+              <div style="text-align:center; padding:36px 16px; color:var(--text-muted);">
+                <div style="font-size:2rem; margin-bottom:6px;">🛍️</div>
+                <div style="font-weight:700; color:var(--text-main); font-size:0.9rem;">No sales recorded for ${tfName} yet</div>
+                <div style="font-size:0.76rem; margin-top:4px;">Complete sales in POS or change the timeframe filter above to view live product rankings!</div>
+              </div>
+            `;
+          }
+          return;
+        }
+
+        // Sort based on active leaderboard mode
+        if (mode === 'qty') {
+          list.sort((a, b) => b.qty !== a.qty ? (b.qty - a.qty) : (b.revenue - a.revenue));
+        } else {
+          list.sort((a, b) => b.revenue !== a.revenue ? (b.revenue - a.revenue) : (b.profit - a.profit));
+        }
+
+        const maxBenchmark = mode === 'qty' 
+          ? Math.max(...list.map(p => p.qty), 1) 
+          : Math.max(...list.map(p => p.revenue), 1);
+
+        wrap.innerHTML = `
+          <div class="leaderboard-container">
+            ${searchQuery ? `
+              <div style="font-size:0.72rem; color:var(--text-muted); padding:2px 4px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px dashed var(--border-color); padding-bottom:6px; margin-bottom:2px;">
+                <span>Found <strong>${list.length}</strong> matching product${list.length > 1 ? 's' : ''} for "<strong>${searchQuery}</strong>"</span>
+                <span style="color:var(--primary); font-weight:600;">Timeframe: ${timeframe === 'today' ? 'Today' : (timeframe === 'month' ? 'This Month' : 'All Time')}</span>
+              </div>
+            ` : ''}
+            ${list.map((p, idx) => {
+              const rankClass = idx === 0 && !searchQuery ? 'rank-1' : (idx === 1 && !searchQuery ? 'rank-2' : (idx === 2 && !searchQuery ? 'rank-3' : ''));
+              const rankEmoji = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
+              const margin = p.revenue > 0 ? (((p.profit) / p.revenue) * 100).toFixed(1) : '0.0';
+              const progressPct = Math.min(100, Math.max(p.qty > 0 || p.revenue > 0 ? 8 : 0, ((mode === 'qty' ? p.qty : p.revenue) / maxBenchmark) * 100));
+              const progressColor = mode === 'qty' ? '#7c3aed' : '#10b981';
+
+              return `
+                <div class="leaderboard-row ${rankClass}">
+                  <div class="leaderboard-progress-bg" style="width:${progressPct}%; background:${progressColor};"></div>
+                  
+                  <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1; z-index:1;">
+                    <div class="leaderboard-rank">${rankEmoji}</div>
+                    <div class="leaderboard-info">
+                      <div class="leaderboard-title" title="${p.name}">${p.name}</div>
+                      <div class="leaderboard-meta">
+                        <span><code>${p.sku}</code></span>
+                        <span>•</span>
+                        <span class="badge badge-in-stock" style="font-size:0.65rem; padding:1px 6px;">${p.category}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="leaderboard-metrics" style="z-index:1;">
+                    ${mode === 'qty' ? `
+                      <strong style="font-size:0.96rem; color:${p.qty > 0 ? 'var(--primary)' : 'var(--text-muted)'}; font-weight:800;">${p.qty} sold</strong>
+                      <div style="font-size:0.74rem; color:var(--text-muted);">
+                        ${App.formatMoney(p.revenue)} • <span style="color:${p.profit > 0 ? 'var(--success)' : 'var(--text-muted)'}; font-weight:600;">+${App.formatMoney(p.profit)}</span>
+                      </div>
+                    ` : `
+                      <strong style="font-size:0.96rem; color:${p.revenue > 0 ? 'var(--success)' : 'var(--text-muted)'}; font-weight:800;">${App.formatMoney(p.revenue)}</strong>
+                      <div style="font-size:0.74rem; color:var(--text-muted); display:flex; align-items:center; gap:4px;">
+                        <span>${p.qty} sold</span>
+                        <span>•</span>
+                        <span class="margin-pill" style="font-size:0.64rem;">+${margin}%</span>
+                      </div>
+                    `}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
       }
     };
 
@@ -6294,11 +7048,34 @@
         document.getElementById('prodSupplier').innerHTML = `<option value="">-- None --</option>` + suppliers.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
         document.getElementById('poSupplier').innerHTML = suppliers.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
 
-        const prodOpts = `<option value="">-- Choose Product --</option>` + products.map(p => `<option value="${p.id}" data-cost="${p.purchasePrice}">${p.name} (${p.sku})</option>`).join('');
-        document.getElementById('stockInProduct').innerHTML = prodOpts;
-        document.getElementById('stockOutProduct').innerHTML = prodOpts;
-        document.getElementById('saleItemSelect').innerHTML = prodOpts;
-        document.getElementById('poItemSelect').innerHTML = prodOpts;
+        const stockInOpts = `<option value="">-- Choose Product to Receive --</option>` + products.map(p => {
+          const s = parseInt(p.currentStock) || 0;
+          return `<option value="${p.id}" data-cost="${p.purchasePrice || 0}" data-stock="${s}">${p.name} [${p.sku}] (Current Stock: ${s} pcs)</option>`;
+        }).join('');
+
+        const stockOutOpts = `<option value="">-- Choose Product to Deduct --</option>` + products.map(p => {
+          const s = parseInt(p.currentStock) || 0;
+          const status = s <= 0 ? ' • 🔴 OUT OF STOCK' : ` • ${s} pcs available`;
+          return `<option value="${p.id}" data-stock="${s}" ${s <= 0 ? 'disabled' : ''}>${p.name} [${p.sku}] (${s} pcs in stock)${s <= 0 ? ' - [Out of Stock]' : ''}</option>`;
+        }).join('');
+
+        const saleProdOpts = `<option value="">-- Choose Product to Sell --</option>` + products.map(p => {
+          const s = parseInt(p.currentStock) || 0;
+          const min = parseInt(p.minStock) || 5;
+          const price = parseFloat(p.sellingPrice) || 0;
+          let statusText = s <= 0 ? '🔴 (0 in stock - Out of Stock)' : (s <= min ? `⚠️ (${s} left - Low Stock)` : `✅ (${s} in stock)`);
+          return `<option value="${p.id}" data-stock="${s}" data-price="${price}" data-cost="${p.purchasePrice || 0}" data-sku="${p.sku || ''}" ${s <= 0 ? 'disabled' : ''}>${p.name} [${p.sku}] — ${App.formatMoney(price)} ${statusText}</option>`;
+        }).join('');
+
+        const poOpts = `<option value="">-- Choose Product --</option>` + products.map(p => {
+          const s = parseInt(p.currentStock) || 0;
+          return `<option value="${p.id}" data-cost="${p.purchasePrice || 0}" data-stock="${s}">${p.name} [${p.sku}] (Current Stock: ${s} pcs)</option>`;
+        }).join('');
+
+        document.getElementById('stockInProduct').innerHTML = stockInOpts;
+        document.getElementById('stockOutProduct').innerHTML = stockOutOpts;
+        document.getElementById('saleItemSelect').innerHTML = saleProdOpts;
+        document.getElementById('poItemSelect').innerHTML = poOpts;
 
         // Synchronize Layout Switcher Buttons
         document.querySelectorAll('#productLayoutSwitcher .layout-btn').forEach(b => b.classList.remove('active'));
@@ -6703,6 +7480,408 @@
         let csv = 'ID,Name,SKU,Category,Cost,Price,Stock\n';
         products.forEach(p => csv += `"${p.id}","${p.name}","${p.sku}","${p.category || ''}",${p.purchasePrice},${p.sellingPrice},${p.currentStock}\n`);
         BackupManager.downloadFile('products.csv', csv, 'text/csv');
+      },
+
+      /* BULK CSV / EXCEL IMPORT CAPABILITY */
+      parsedImportProducts: [],
+
+      openImportModal() {
+        this.parsedImportProducts = [];
+        const fileInput = document.getElementById('productImportFileInput');
+        if (fileInput) fileInput.value = '';
+        const previewContainer = document.getElementById('importPreviewContainer');
+        if (previewContainer) previewContainer.style.display = 'none';
+        const tbody = document.getElementById('importPreviewTbody');
+        if (tbody) tbody.innerHTML = '';
+        const btn = document.getElementById('btnConfirmImport');
+        if (btn) {
+          btn.disabled = true;
+          btn.innerHTML = `<span>🚀 Confirm & Import Catalog</span>`;
+        }
+        const dropTitle = document.getElementById('dropzoneTitle');
+        if (dropTitle) dropTitle.textContent = 'Click to choose or drag & drop CSV / Excel spreadsheet';
+        const dropSub = document.getElementById('dropzoneSub');
+        if (dropSub) dropSub.textContent = 'Supported formats: .xlsx, .xls, .csv, .tsv, .txt (up to 10MB)';
+        App.openModal('modalImportProducts');
+      },
+
+      downloadSampleTemplate(type = 'csv') {
+        const headers = ['Name', 'SKU', 'Category', 'PurchasePrice', 'SellingPrice', 'CurrentStock', 'MinStock', 'Supplier'];
+        const sampleRows = [
+          ['"Wireless Noise-Canceling Headphones"', '"TECH-HD-001"', '"Electronics"', '45.00', '89.99', '35', '8', '"Sony Electronics"'],
+          ['"Organic Arabica Coffee Beans (1kg)"', '"GROC-COF-002"', '"Groceries"', '12.50', '24.00', '80', '15', '"Nestle Distributors"'],
+          ['"Premium Ergonomic Office Chair"', '"FURN-CHR-003"', '"Furniture"', '95.00', '189.00', '12', '3', '"Herman Miller Corp"'],
+          ['"Stainless Steel Thermal Bottle (750ml)"', '"LIFE-BOT-004"', '"Lifestyle"', '6.20', '15.99', '60', '10', '"EcoLife Products"'],
+          ['"USB-C Fast Charging Braided Cable (2m)"', '"TECH-CBL-005"', '"Electronics"', '2.80', '9.99', '120', '25', '"Anker Logistics"']
+        ];
+        const csvContent = headers.join(',') + '\n' + sampleRows.map(r => r.join(',')).join('\n');
+        const filename = type === 'excel' ? 'products_sample_template_excel.csv' : 'products_sample_template.csv';
+        BackupManager.downloadFile(filename, csvContent, 'text/csv;charset=utf-8;');
+        App.toast(`Sample template downloaded: ${filename}`, 'success');
+      },
+
+      handleDragOver(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const dropzone = document.getElementById('importDropzone');
+        if (dropzone) dropzone.classList.add('dragover');
+      },
+
+      handleDragLeave(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const dropzone = document.getElementById('importDropzone');
+        if (dropzone) dropzone.classList.remove('dragover');
+      },
+
+      handleDrop(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const dropzone = document.getElementById('importDropzone');
+        if (dropzone) dropzone.classList.remove('dragover');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          this.processImportFile(e.dataTransfer.files[0]);
+        }
+      },
+
+      handleFileSelect(e) {
+        if (e.target.files && e.target.files.length > 0) {
+          this.processImportFile(e.target.files[0]);
+        }
+      },
+
+      processImportFile(file) {
+        if (!file) return;
+        const fileName = file.name;
+        const fileExt = fileName.split('.').pop().toLowerCase();
+        const dropTitle = document.getElementById('dropzoneTitle');
+        const dropSub = document.getElementById('dropzoneSub');
+        if (dropTitle) dropTitle.textContent = `📄 Selected: ${fileName}`;
+        if (dropSub) dropSub.textContent = `Size: ${(file.size / 1024).toFixed(1)} KB • Parsing records...`;
+
+        const reader = new FileReader();
+
+        // Native binary parsing for Excel (.xlsx, .xls)
+        if (fileExt === 'xlsx' || fileExt === 'xls') {
+          reader.onload = (evt) => {
+            try {
+              if (window.XLSX) {
+                const data = new Uint8Array(evt.target.result);
+                const workbook = window.XLSX.read(data, { type: 'array' });
+                const firstSheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[firstSheetName];
+                const jsonData = window.XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+                this.parseObjectsToProducts(jsonData, fileName);
+              } else {
+                App.toast('Loading Excel engine, please re-select or use CSV format.', 'warning');
+              }
+            } catch (err) {
+              console.error('Excel parse error:', err);
+              App.toast('Failed to parse Excel file: ' + err.message, 'danger');
+            }
+          };
+          reader.readAsArrayBuffer(file);
+        } else {
+          // Robust text parsing for CSV / TSV / TXT
+          reader.onload = (evt) => {
+            try {
+              const text = evt.target.result;
+              this.parseCSVTextToProducts(text, fileName);
+            } catch (err) {
+              console.error('CSV parse error:', err);
+              App.toast('Failed to parse CSV file: ' + err.message, 'danger');
+            }
+          };
+          reader.readAsText(file);
+        }
+      },
+
+      parseCSVTextToProducts(text, fileName) {
+        const lines = text.split(/\r\n|\n|\r/).filter(l => l.trim().length > 0);
+        if (lines.length === 0) {
+          App.toast('The uploaded file is empty.', 'warning');
+          return;
+        }
+
+        const firstLine = lines[0];
+        let delimiter = ',';
+        if (firstLine.includes('\t')) delimiter = '\t';
+        else if (firstLine.includes(';') && !firstLine.includes(',')) delimiter = ';';
+
+        const parseLine = (line) => {
+          const row = [];
+          let insideQuote = false;
+          let entry = '';
+          for (let i = 0; i < line.length; i++) {
+            const char = line[i];
+            if (char === '"' || char === "'") {
+              if (insideQuote && line[i + 1] === char) {
+                entry += char;
+                i++;
+              } else {
+                insideQuote = !insideQuote;
+              }
+            } else if (char === delimiter && !insideQuote) {
+              row.push(entry.trim());
+              entry = '';
+            } else {
+              entry += char;
+            }
+          }
+          row.push(entry.trim());
+          return row;
+        };
+
+        const rawHeaders = parseLine(lines[0]);
+        const rows = [];
+        for (let i = 1; i < lines.length; i++) {
+          const vals = parseLine(lines[i]);
+          if (vals.some(v => v.length > 0)) {
+            const rowObj = {};
+            rawHeaders.forEach((h, idx) => {
+              rowObj[h] = vals[idx] !== undefined ? vals[idx] : '';
+            });
+            rows.push(rowObj);
+          }
+        }
+
+        this.parseObjectsToProducts(rows, fileName);
+      },
+
+      parseObjectsToProducts(rows, fileName) {
+        if (!rows || rows.length === 0) {
+          App.toast('No product records detected in the file.', 'warning');
+          return;
+        }
+
+        const matchKey = (obj, patterns) => {
+          const keys = Object.keys(obj);
+          for (const p of patterns) {
+            const found = keys.find(k => k.toLowerCase().replace(/[^a-z0-9]/g, '') === p.toLowerCase().replace(/[^a-z0-9]/g, ''));
+            if (found !== undefined && obj[found] !== undefined && obj[found] !== null) return String(obj[found]).trim();
+          }
+          return '';
+        };
+
+        const products = [];
+        let missingNamesCount = 0;
+
+        rows.forEach((row, idx) => {
+          const name = matchKey(row, ['name', 'productname', 'title', 'itemname', 'product', 'item']);
+          if (!name) {
+            missingNamesCount++;
+            return;
+          }
+
+          let sku = matchKey(row, ['sku', 'code', 'itemcode', 'barcode', 'productsku', 'partnumber', 'sku#', 'id']);
+          if (!sku) {
+            const cleanPrefix = name.replace(/[^a-zA-Z]/g, '').substring(0, 3).toUpperCase() || 'ITM';
+            sku = `${cleanPrefix}-${String(1000 + idx + Math.floor(Math.random() * 900))}`;
+          }
+
+          const category = matchKey(row, ['category', 'cat', 'department', 'dept', 'type', 'group']) || 'General';
+          const supplier = matchKey(row, ['supplier', 'vendor', 'suppliername', 'brand']) || '';
+          
+          let costStr = matchKey(row, ['purchaseprice', 'costprice', 'cost', 'buyprice', 'unitcost', 'purchase', 'buyingprice']);
+          costStr = costStr.replace(/[^0-9.-]/g, '');
+          const cost = parseFloat(costStr) || 0;
+
+          let priceStr = matchKey(row, ['sellingprice', 'price', 'retailprice', 'saleprice', 'retail', 'unitprice', 'mrp', 'rate']);
+          priceStr = priceStr.replace(/[^0-9.-]/g, '');
+          let price = parseFloat(priceStr) || 0;
+          if (price === 0 && cost > 0) price = Math.round(cost * 1.5 * 100) / 100;
+
+          let stockStr = matchKey(row, ['currentstock', 'stock', 'qty', 'quantity', 'count', 'onhand', 'units', 'initialstock']);
+          stockStr = stockStr.replace(/[^0-9-]/g, '');
+          const stock = parseInt(stockStr, 10) || 0;
+
+          let minStockStr = matchKey(row, ['minstock', 'reorderpoint', 'reorderlevel', 'alertstock', 'threshold', 'safetystock', 'min']);
+          minStockStr = minStockStr.replace(/[^0-9-]/g, '');
+          const minStock = parseInt(minStockStr, 10) || 5;
+
+          products.push({
+            id: 'PROD-' + Date.now().toString().slice(-6) + '-' + idx,
+            name,
+            sku,
+            category,
+            supplierName: supplier,
+            purchasePrice: cost,
+            sellingPrice: price,
+            currentStock: stock,
+            minStock: minStock,
+            image: '📦'
+          });
+        });
+
+        this.parsedImportProducts = products;
+        this.renderImportPreview(products, fileName, missingNamesCount);
+      },
+
+      renderImportPreview(products, fileName, missingCount) {
+        const container = document.getElementById('importPreviewContainer');
+        const tbody = document.getElementById('importPreviewTbody');
+        const badge = document.getElementById('importValidCountBadge');
+        const fileLabel = document.getElementById('importFileNameLabel');
+        const btn = document.getElementById('btnConfirmImport');
+        const footnote = document.getElementById('importPreviewFootnote');
+
+        if (!container || !tbody) return;
+
+        if (products.length === 0) {
+          container.style.display = 'block';
+          badge.className = 'badge badge-out-of-stock';
+          badge.textContent = '0 Valid Products';
+          fileLabel.textContent = fileName;
+          tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:20px; color:var(--danger);">No valid product rows with 'Name' found. Please check your spreadsheet headers.</td></tr>`;
+          if (btn) btn.disabled = true;
+          return;
+        }
+
+        container.style.display = 'block';
+        badge.className = 'badge badge-in-stock';
+        badge.textContent = `✨ ${products.length} Products Ready`;
+        fileLabel.textContent = `${fileName} ${missingCount > 0 ? `(${missingCount} skipped without name)` : ''}`;
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `<span>🚀 Import ${products.length} Products</span>`;
+        }
+
+        const previewSlice = products.slice(0, 10);
+        tbody.innerHTML = previewSlice.map((p, idx) => `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><strong>${p.name}</strong></td>
+            <td><code>${p.sku}</code></td>
+            <td>${p.category}</td>
+            <td>${App.formatMoney(p.purchasePrice)}</td>
+            <td>${App.formatMoney(p.sellingPrice)}</td>
+            <td><strong>${p.currentStock}</strong></td>
+            <td>${p.minStock}</td>
+            <td>${p.supplierName || '—'}</td>
+            <td><span class="badge badge-in-stock" style="font-size:0.68rem;">Ready</span></td>
+          </tr>
+        `).join('');
+
+        if (footnote) {
+          footnote.textContent = products.length > 10 
+            ? `Showing first 10 of ${products.length} products. All ${products.length} will be imported.`
+            : `All ${products.length} products will be added to your inventory.`;
+        }
+      },
+
+      async executeImport() {
+        if (!this.parsedImportProducts || this.parsedImportProducts.length === 0) {
+          App.toast('No products to import.', 'warning');
+          return;
+        }
+
+        const btn = document.getElementById('btnConfirmImport');
+        if (btn) {
+          btn.disabled = true;
+          btn.innerHTML = `<span>⏳ Importing ${this.parsedImportProducts.length} items...</span>`;
+        }
+
+        const updateExisting = document.getElementById('importUpdateExistingChk')?.checked ?? true;
+
+        const existingProducts = await DatabaseManager.getAll('products');
+        const existingCategories = await DatabaseManager.getAll('categories');
+        const existingSuppliers = await DatabaseManager.getAll('suppliers');
+
+        const skuMap = new Map();
+        existingProducts.forEach(p => skuMap.set((p.sku || '').toLowerCase().trim(), p));
+
+        const catSet = new Set(existingCategories.map(c => (c.name || '').toLowerCase().trim()));
+        const suppMap = new Map();
+        existingSuppliers.forEach(s => suppMap.set((s.name || '').toLowerCase().trim(), s.id));
+
+        let createdCount = 0;
+        let updatedCount = 0;
+
+        for (const item of this.parsedImportProducts) {
+          // Auto-create category if new
+          const catName = item.category.trim();
+          if (catName && !catSet.has(catName.toLowerCase())) {
+            const newCat = { id: 'CAT-' + Date.now() + '-' + Math.floor(Math.random() * 1000), name: catName };
+            await DatabaseManager.put('categories', newCat);
+            catSet.add(catName.toLowerCase());
+          }
+
+          // Auto-create supplier if new
+          let supplierId = '';
+          if (item.supplierName && item.supplierName.trim()) {
+            const sName = item.supplierName.trim();
+            if (suppMap.has(sName.toLowerCase())) {
+              supplierId = suppMap.get(sName.toLowerCase());
+            } else {
+              supplierId = 'SUPP-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+              const newSupp = { id: supplierId, name: sName, company: sName, phone: '', email: '' };
+              await DatabaseManager.put('suppliers', newSupp);
+              suppMap.set(sName.toLowerCase(), supplierId);
+            }
+          }
+
+          const existingProd = skuMap.get((item.sku || '').toLowerCase().trim());
+          if (existingProd && updateExisting) {
+            existingProd.name = item.name;
+            existingProd.category = item.category;
+            existingProd.purchasePrice = item.purchasePrice;
+            existingProd.sellingPrice = item.sellingPrice;
+            const prevStock = existingProd.currentStock;
+            existingProd.currentStock = item.currentStock;
+            existingProd.minStock = item.minStock;
+            if (supplierId) existingProd.supplierId = supplierId;
+
+            await DatabaseManager.put('products', existingProd);
+            updatedCount++;
+
+            if (item.currentStock !== prevStock) {
+              await MovementManager.record({
+                type: 'Stock Import Update',
+                productId: existingProd.id,
+                productName: existingProd.name,
+                sku: existingProd.sku,
+                quantity: item.currentStock - prevStock,
+                previousStock: prevStock,
+                newStock: item.currentStock,
+                reference: 'CSV/Excel Import'
+              });
+            }
+          } else {
+            const newProd = {
+              id: 'PROD-' + Date.now() + '-' + Math.floor(Math.random() * 10000),
+              name: item.name,
+              sku: item.sku,
+              category: item.category,
+              supplierId: supplierId,
+              purchasePrice: item.purchasePrice,
+              sellingPrice: item.sellingPrice,
+              currentStock: item.currentStock,
+              minStock: item.minStock,
+              image: '📦'
+            };
+
+            await DatabaseManager.put('products', newProd);
+            skuMap.set((newProd.sku || '').toLowerCase().trim(), newProd);
+            createdCount++;
+
+            if (newProd.currentStock > 0) {
+              await MovementManager.record({
+                type: 'Initial Stock (Import)',
+                productId: newProd.id,
+                productName: newProd.name,
+                sku: newProd.sku,
+                quantity: newProd.currentStock,
+                previousStock: 0,
+                newStock: newProd.currentStock,
+                reference: 'Bulk Import'
+              });
+            }
+          }
+        }
+
+        App.closeModal('modalImportProducts');
+        App.toast(`🎉 Bulk import completed: +${createdCount} added, ${updatedCount} updated!`, 'success');
+        await App.refreshAllData();
       }
     };
 
@@ -6712,39 +7891,131 @@
         const opt = sel.options[sel.selectedIndex];
         if (opt?.dataset.cost) document.getElementById(targetId).value = opt.dataset.cost;
       },
+
+      async onStockOutProductSelect(sel) {
+        const id = sel.value;
+        const badge = document.getElementById('stockOutProductBadge');
+        const qtyInput = document.getElementById('stockOutQty');
+        const btnSubmit = document.getElementById('btnSubmitStockOut');
+        if (!id) {
+          if (badge) badge.style.display = 'none';
+          if (qtyInput) { qtyInput.max = ''; qtyInput.value = 1; }
+          if (btnSubmit) btnSubmit.disabled = false;
+          return;
+        }
+
+        const p = await DatabaseManager.get('products', id);
+        if (!p || !badge) return;
+        const stock = parseInt(p.currentStock) || 0;
+
+        badge.style.display = 'block';
+        if (stock <= 0) {
+          badge.style.background = '#fef2f2';
+          badge.style.color = '#dc2626';
+          badge.style.border = '1px solid #fecaca';
+          badge.innerHTML = `❌ <strong>Out of Stock</strong>: "${p.name}" has 0 units available. Cannot deduct further.`;
+          if (qtyInput) { qtyInput.max = 0; qtyInput.value = 0; qtyInput.disabled = true; }
+          if (btnSubmit) btnSubmit.disabled = true;
+        } else {
+          badge.style.background = '#f0fdf4';
+          badge.style.color = '#16a34a';
+          badge.style.border = '1px solid #bbf7d0';
+          badge.innerHTML = `✅ <strong>Available Stock: ${stock} pcs</strong> on hand for "${p.name}" (SKU: ${p.sku}).`;
+          if (qtyInput) {
+            qtyInput.disabled = false;
+            qtyInput.max = stock;
+            qtyInput.value = Math.min(1, stock);
+          }
+          if (btnSubmit) btnSubmit.disabled = false;
+        }
+      },
+
+      onStockOutQtyInput(input) {
+        const sel = document.getElementById('stockOutProduct');
+        const opt = sel?.options[sel.selectedIndex];
+        const stock = opt?.dataset.stock ? parseInt(opt.dataset.stock, 10) : parseInt(input.max, 10);
+        if (!isNaN(stock) && stock > 0) {
+          let val = parseInt(input.value, 10);
+          if (val > stock) {
+            input.value = stock;
+            App.toast(`⚠️ Cannot deduct more than available on-hand stock (${stock} pcs)!`, 'warning');
+          }
+        }
+      },
+
       async handleStockIn(e) {
         e.preventDefault();
         const id = document.getElementById('stockInProduct').value;
         const qty = parseInt(document.getElementById('stockInQty').value) || 0;
         const cost = parseFloat(document.getElementById('stockInCost').value) || 0;
-        if (!id || qty <= 0) return;
+        if (!id || qty <= 0) {
+          App.toast('Please select a product and enter a valid quantity.', 'warning');
+          return;
+        }
         const p = await DatabaseManager.get('products', id);
         if (!p) return;
-        p.currentStock += qty;
+        const prevStock = p.currentStock || 0;
+        p.currentStock = prevStock + qty;
         p.purchasePrice = cost;
         await DatabaseManager.put('products', p);
-        await MovementManager.record({ type: 'Stock In', productId: p.id, productName: p.name, sku: p.sku, quantity: qty, previousStock: p.currentStock - qty, newStock: p.currentStock });
+        await MovementManager.record({ 
+          type: 'Stock In', 
+          productId: p.id, 
+          productName: p.name, 
+          sku: p.sku, 
+          quantity: qty, 
+          previousStock: prevStock, 
+          newStock: p.currentStock 
+        });
         document.getElementById('stockInForm').reset();
-        App.toast(`Received +${qty} units of ${p.name}!`, 'success');
+        App.toast(`Received +${qty} units of ${p.name}! (New Stock: ${p.currentStock} pcs)`, 'success');
         await App.refreshAllData();
         App.navigateTo('products');
       },
+
       async handleStockOut(e) {
         e.preventDefault();
         const id = document.getElementById('stockOutProduct').value;
         const qty = parseInt(document.getElementById('stockOutQty').value) || 0;
         const reason = document.getElementById('stockOutReason').value;
-        if (!id || qty <= 0) return;
+        if (!id || qty <= 0) {
+          App.toast('Please select a product and enter a valid quantity.', 'warning');
+          return;
+        }
         const p = await DatabaseManager.get('products', id);
-        if (!p) return;
-        p.currentStock -= qty;
+        if (!p) {
+          App.toast('Product not found in database.', 'danger');
+          return;
+        }
+        if (p.currentStock <= 0) {
+          App.toast(`❌ Cannot deduct: "${p.name}" is already Out of Stock (0 pcs)!`, 'danger');
+          return;
+        }
+        if (qty > p.currentStock) {
+          App.toast(`❌ Insufficient stock! Cannot deduct ${qty} units. Only ${p.currentStock} units available!`, 'danger');
+          return;
+        }
+        const prevStock = p.currentStock;
+        p.currentStock = Math.max(0, p.currentStock - qty);
         await DatabaseManager.put('products', p);
-        await MovementManager.record({ type: 'Stock Out', productId: p.id, productName: p.name, sku: p.sku, quantity: -qty, previousStock: p.currentStock + qty, newStock: p.currentStock, reference: reason });
+        await MovementManager.record({ 
+          type: 'Stock Out', 
+          productId: p.id, 
+          productName: p.name, 
+          sku: p.sku, 
+          quantity: -qty, 
+          previousStock: prevStock, 
+          newStock: p.currentStock, 
+          reference: reason 
+        });
         document.getElementById('stockOutForm').reset();
-        App.toast(`Deducted -${qty} units of ${p.name}!`, 'warning');
+        const badge = document.getElementById('stockOutProductBadge');
+        if (badge) badge.style.display = 'none';
+        App.toast(`Deducted -${qty} units of ${p.name}! (Remaining: ${p.currentStock} pcs)`, 'warning');
         await App.refreshAllData();
         App.navigateTo('products');
       },
+
       async openAdjustmentModal(id) {
         const p = await DatabaseManager.get('products', id);
         if (!p) return;
@@ -6754,6 +8025,7 @@
         document.getElementById('adjNewStock').value = p.currentStock;
         App.openModal('modalAdjustment');
       },
+
       async saveAdjustment(e) {
         e.preventDefault();
         const id = document.getElementById('adjProdId').value;
@@ -6761,7 +8033,7 @@
         const p = await DatabaseManager.get('products', id);
         if (!p) return;
         const prev = p.currentStock;
-        p.currentStock = newCount;
+        p.currentStock = Math.max(0, newCount);
         await DatabaseManager.put('products', p);
         await MovementManager.record({ type: 'Adjustment', productId: p.id, productName: p.name, sku: p.sku, quantity: newCount - prev, previousStock: prev, newStock: newCount });
         App.closeModal('modalAdjustment');
@@ -6773,7 +8045,38 @@
     /* SALES POS & PREMIUM INVOICING */
     const SalesManager = {
       cart: [],
+      filteredSales: [],
+
       async render() {
+        await this.applyFilters();
+      },
+
+      onDateFilterChange() {
+        const val = document.getElementById('salesDateFilter')?.value || 'all';
+        const customWrap = document.getElementById('salesCustomDateWrap');
+        if (customWrap) {
+          customWrap.style.display = val === 'custom' ? 'flex' : 'none';
+        }
+        this.applyFilters();
+      },
+
+      resetFilters() {
+        const search = document.getElementById('salesSearchInput');
+        if (search) search.value = '';
+        const dateSel = document.getElementById('salesDateFilter');
+        if (dateSel) dateSel.value = 'all';
+        const customWrap = document.getElementById('salesCustomDateWrap');
+        if (customWrap) customWrap.style.display = 'none';
+        const start = document.getElementById('salesStartDate');
+        if (start) start.value = '';
+        const end = document.getElementById('salesEndDate');
+        if (end) end.value = '';
+        const pay = document.getElementById('salesPaymentFilter');
+        if (pay) pay.value = 'all';
+        this.applyFilters();
+      },
+
+      async applyFilters() {
         const sales = await DatabaseManager.getAll('sales');
         const tbody = document.getElementById('salesTableBody');
         if (!tbody) return;
@@ -6788,71 +8091,452 @@
           return idB - idA;
         });
 
-        tbody.innerHTML = sales.length === 0 ? `<tr><td colspan="7" style="text-align:center; padding:20px; color:var(--text-muted);">No sales recorded yet.</td></tr>` :
-          sales.map(s => `
+        const searchQuery = (document.getElementById('salesSearchInput')?.value || '').toLowerCase().trim();
+        const dateFilter = document.getElementById('salesDateFilter')?.value || 'all';
+        const startDateVal = document.getElementById('salesStartDate')?.value;
+        const endDateVal = document.getElementById('salesEndDate')?.value;
+        const paymentFilter = document.getElementById('salesPaymentFilter')?.value || 'all';
+
+        const now = new Date();
+        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const curYear = now.getFullYear();
+        const curMonth = now.getMonth();
+
+        const filtered = sales.filter(s => {
+          // 1. Search Query filter (Customer, Invoice ID, or Item names)
+          if (searchQuery) {
+            const idMatch = (s.id || '').toLowerCase().includes(searchQuery);
+            const custMatch = (s.customer || '').toLowerCase().includes(searchQuery);
+            const itemsMatch = (s.items || []).some(i => (i.name || '').toLowerCase().includes(searchQuery) || (i.sku || '').toLowerCase().includes(searchQuery));
+            if (!idMatch && !custMatch && !itemsMatch) return false;
+          }
+
+          // 2. Date Horizon filter
+          if (dateFilter !== 'all') {
+            const saleDate = new Date(s.date || 0);
+            if (isNaN(saleDate.getTime())) return false;
+
+            if (dateFilter === 'today') {
+              const sDateStr = `${saleDate.getFullYear()}-${String(saleDate.getMonth() + 1).padStart(2, '0')}-${String(saleDate.getDate()).padStart(2, '0')}`;
+              if (sDateStr !== todayStr) return false;
+            } else if (dateFilter === 'month') {
+              if (saleDate.getFullYear() !== curYear || saleDate.getMonth() !== curMonth) return false;
+            } else if (dateFilter === 'year') {
+              if (saleDate.getFullYear() !== curYear) return false;
+            } else if (dateFilter === 'custom') {
+              if (startDateVal) {
+                const start = new Date(startDateVal + 'T00:00:00');
+                if (saleDate < start) return false;
+              }
+              if (endDateVal) {
+                const end = new Date(endDateVal + 'T23:59:59');
+                if (saleDate > end) return false;
+              }
+            }
+          }
+
+          // 3. Payment Method filter
+          if (paymentFilter !== 'all') {
+            if ((s.paymentMethod || '').toLowerCase() !== paymentFilter.toLowerCase()) return false;
+          }
+
+          return true;
+        });
+
+        this.filteredSales = filtered;
+
+        // Update Invoices summary pill
+        const countSpan = document.getElementById('salesFilteredCount');
+        const revSpan = document.getElementById('salesFilteredRevenue');
+        const totalRev = filtered.reduce((sum, s) => sum + (parseFloat(s.totalAmount) || 0), 0);
+        if (countSpan) countSpan.textContent = filtered.length;
+        if (revSpan) revSpan.textContent = App.formatMoney(totalRev);
+
+        if (filtered.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:32px; color:var(--text-muted);">🔍 No invoices match the current search / date filter.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = filtered.map(s => {
+          const dObj = new Date(s.date);
+          const dateFormatted = !isNaN(dObj.getTime())
+            ? `${dObj.getFullYear()}-${String(dObj.getMonth()+1).padStart(2,'0')}-${String(dObj.getDate()).padStart(2,'0')} ${String(dObj.getHours()).padStart(2,'0')}:${String(dObj.getMinutes()).padStart(2,'0')}`
+            : (s.date || '').split('T')[0];
+
+          const itemsCount = (s.items || []).reduce((sum, i) => sum + (i.qty || 1), 0);
+          const itemsSummary = (s.items || []).map(i => `${i.name} (${i.qty}x)`).join(', ');
+
+          return `
             <tr>
               <td><code>${s.id}</code></td>
-              <td><strong>${s.customer}</strong></td>
-              <td>${(s.date || '').split('T')[0]}</td>
-              <td>${(s.items || []).length} items</td>
-              <td><strong>${App.formatMoney(s.totalAmount)}</strong></td>
-              <td><span class="badge badge-in-stock">${s.paymentMethod}</span></td>
-              <td style="text-align:right;">
-                <button class="btn btn-outline btn-sm" onclick="SalesManager.viewInvoice('${s.id}')">🧾 View Invoice</button>
+              <td><strong>${s.customer || 'Walk-in Customer'}</strong></td>
+              <td style="white-space:nowrap; font-size:0.80rem; color:var(--text-muted);">${dateFormatted}</td>
+              <td title="${itemsSummary}">${(s.items || []).length} items (${itemsCount} pcs)</td>
+              <td><strong style="color:var(--text-main);">${App.formatMoney(s.totalAmount)}</strong></td>
+              <td><span class="badge badge-in-stock">${s.paymentMethod || 'Cash'}</span></td>
+              <td style="text-align:right; white-space:nowrap;">
+                <button class="btn btn-outline btn-xs" onclick="SalesManager.viewInvoice('${s.id}')" title="View / Print Invoice">🧾 View</button>
               </td>
             </tr>
-          `).join('');
+          `;
+        }).join('');
       },
 
-      openAddModal() {
+      async exportInvoicesCSV() {
+        const listToExport = (this.filteredSales && this.filteredSales.length > 0) 
+          ? this.filteredSales 
+          : await DatabaseManager.getAll('sales');
+
+        if (!listToExport || listToExport.length === 0) {
+          App.toast('No sales invoices to export.', 'warning');
+          return;
+        }
+
+        // Sort latest first
+        const exportCopy = [...listToExport];
+        exportCopy.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+
+        let csv = 'Invoice ID,Customer Name,Date,Time,Payment Method,Total Items,Items Detail,Subtotal,Tax Amount,Grand Total Amount\n';
+
+        exportCopy.forEach(s => {
+          const dObj = new Date(s.date);
+          const dateStr = !isNaN(dObj.getTime()) ? dObj.toISOString().split('T')[0] : '';
+          const timeStr = !isNaN(dObj.getTime()) ? dObj.toTimeString().split(' ')[0] : '';
+          
+          const itemsDetail = (s.items || []).map(i => `${i.name} [Qty: ${i.qty}, Price: ${i.price || 0}, Tot: ${i.total || 0}]`).join('; ');
+          const totalUnits = (s.items || []).reduce((sum, i) => sum + (i.qty || 1), 0);
+          const subtotal = (s.items || []).reduce((sum, i) => sum + (i.total || 0), 0);
+          const grandTotal = parseFloat(s.totalAmount || subtotal) || 0;
+          const tax = Math.max(0, grandTotal - subtotal);
+
+          csv += `"${s.id}","${(s.customer || 'Customer').replace(/"/g, '""')}","${dateStr}","${timeStr}","${s.paymentMethod || 'Cash'}",${totalUnits},"${itemsDetail.replace(/"/g, '""')}",${subtotal.toFixed(2)},${tax.toFixed(2)},${grandTotal.toFixed(2)}\n`;
+        });
+
+        const todayStr = new Date().toISOString().split('T')[0];
+        const filename = `invoices_export_${todayStr}.csv`;
+        BackupManager.downloadFile(filename, csv, 'text/csv;charset=utf-8;');
+        App.toast(`Exported ${exportCopy.length} invoices to ${filename}!`, 'success');
+      },
+
+      async openAddModal() {
         this.cart = [];
+        await ProductManager.render();
+        const sel = document.getElementById('saleItemSelect');
+        if (sel) sel.selectedIndex = 0;
+        const qtyInput = document.getElementById('saleItemQty');
+        if (qtyInput) { qtyInput.value = 1; qtyInput.max = ''; qtyInput.disabled = false; }
+        const badge = document.getElementById('saleProductStockBadge');
+        if (badge) badge.style.display = 'none';
+        const btnAdd = document.getElementById('btnSaleAddItem');
+        if (btnAdd) { btnAdd.disabled = false; btnAdd.textContent = '+ Add to Cart'; }
         this.renderCart();
         App.openModal('modalSale');
       },
 
-      async addItem() {
-        const id = document.getElementById('saleItemSelect').value;
-        const qty = parseInt(document.getElementById('saleItemQty').value) || 1;
-        if (!id) return;
+      async onSaleProductSelect(sel) {
+        const id = sel ? sel.value : document.getElementById('saleItemSelect')?.value;
+        const badge = document.getElementById('saleProductStockBadge');
+        const qtyInput = document.getElementById('saleItemQty');
+        const btnAdd = document.getElementById('btnSaleAddItem');
+        if (!badge) return;
+
+        if (!id) {
+          badge.style.display = 'none';
+          if (qtyInput) { qtyInput.max = ''; qtyInput.value = 1; qtyInput.disabled = false; }
+          if (btnAdd) { btnAdd.disabled = false; btnAdd.textContent = '+ Add to Cart'; }
+          return;
+        }
+
         const p = await DatabaseManager.get('products', id);
         if (!p) return;
-        this.cart.push({ productId: p.id, name: p.name, sku: p.sku, price: p.sellingPrice, qty, total: qty * p.sellingPrice });
+
+        const currentStock = parseInt(p.currentStock) || 0;
+        const minStock = parseInt(p.minStock) || 5;
+        const inCartItem = this.cart.find(i => i.productId === p.id);
+        const inCartQty = inCartItem ? inCartItem.qty : 0;
+        const remainingStock = Math.max(0, currentStock - inCartQty);
+
+        badge.style.display = 'block';
+
+        if (currentStock <= 0) {
+          badge.style.background = '#fef2f2';
+          badge.style.color = '#dc2626';
+          badge.style.border = '1px solid #fecaca';
+          badge.innerHTML = `❌ <strong>OUT OF STOCK</strong>: "${p.name}" has <strong>0 pcs</strong> in inventory. Cannot create a sale or invoice for this product.`;
+          if (qtyInput) { qtyInput.max = 0; qtyInput.value = 0; qtyInput.disabled = true; }
+          if (btnAdd) { btnAdd.disabled = true; btnAdd.textContent = '❌ Out of Stock'; }
+        } else if (remainingStock <= 0) {
+          badge.style.background = '#fffbeb';
+          badge.style.color = '#b45309';
+          badge.style.border = '1px solid #fde68a';
+          badge.innerHTML = `⚠️ <strong>Maximum Stock in Cart</strong>: All <strong>${currentStock} pcs</strong> of "${p.name}" are already in your cart (${inCartQty} pcs). No more units available.`;
+          if (qtyInput) { qtyInput.max = 0; qtyInput.value = 0; qtyInput.disabled = true; }
+          if (btnAdd) { btnAdd.disabled = true; btnAdd.textContent = '⚠️ All in Cart'; }
+        } else if (remainingStock <= minStock) {
+          badge.style.background = '#fffbeb';
+          badge.style.color = '#b45309';
+          badge.style.border = '1px solid #fde68a';
+          badge.innerHTML = `⚠️ <strong>Low Stock Warning</strong>: Only <strong>${remainingStock} pcs available</strong> to add (${currentStock} total stock, ${inCartQty} in cart) • Unit Price: <strong>${App.formatMoney(p.sellingPrice)}</strong>`;
+          if (qtyInput) {
+            qtyInput.disabled = false;
+            qtyInput.max = remainingStock;
+            if (parseInt(qtyInput.value, 10) > remainingStock || parseInt(qtyInput.value, 10) <= 0) qtyInput.value = 1;
+          }
+          if (btnAdd) { btnAdd.disabled = false; btnAdd.textContent = '+ Add to Cart'; }
+        } else {
+          badge.style.background = '#f0fdf4';
+          badge.style.color = '#16a34a';
+          badge.style.border = '1px solid #bbf7d0';
+          badge.innerHTML = `✅ <strong>In Stock</strong>: <strong>${remainingStock} pcs available</strong> (${currentStock} total on-hand${inCartQty > 0 ? `, ${inCartQty} in cart` : ''}) • Retail Price: <strong>${App.formatMoney(p.sellingPrice)}</strong>`;
+          if (qtyInput) {
+            qtyInput.disabled = false;
+            qtyInput.max = remainingStock;
+            if (parseInt(qtyInput.value, 10) > remainingStock || parseInt(qtyInput.value, 10) <= 0) qtyInput.value = 1;
+          }
+          if (btnAdd) { btnAdd.disabled = false; btnAdd.textContent = '+ Add to Cart'; }
+        }
+      },
+
+      onSaleQtyInput(input) {
+        const max = parseInt(input.max, 10);
+        if (!isNaN(max) && max >= 0) {
+          let val = parseInt(input.value, 10);
+          if (val > max) {
+            input.value = max;
+            App.toast(`⚠️ Quantity capped to available stock (${max} pcs)!`, 'warning');
+          } else if (val < 1 && max > 0) {
+            input.value = 1;
+          }
+        }
+      },
+
+      async addItem() {
+        const id = document.getElementById('saleItemSelect')?.value;
+        const qtyInput = document.getElementById('saleItemQty');
+        let qty = parseInt(qtyInput?.value, 10) || 1;
+        if (!id) {
+          App.toast('Please select a product to sell.', 'warning');
+          return;
+        }
+
+        const p = await DatabaseManager.get('products', id);
+        if (!p) {
+          App.toast('Product not found in database.', 'danger');
+          return;
+        }
+
+        const availableStock = parseInt(p.currentStock) || 0;
+        if (availableStock <= 0) {
+          App.toast(`❌ Cannot add "${p.name}": Product is Out of Stock (0 available).`, 'danger');
+          return;
+        }
+
+        const existingIndex = this.cart.findIndex(i => i.productId === p.id);
+        const currentInCart = existingIndex >= 0 ? this.cart[existingIndex].qty : 0;
+        const newTotalQty = currentInCart + qty;
+
+        if (newTotalQty > availableStock) {
+          const maxCanAdd = Math.max(0, availableStock - currentInCart);
+          if (maxCanAdd === 0) {
+            App.toast(`⚠️ Cannot add more of "${p.name}". All ${availableStock} units in stock are already in your cart!`, 'warning');
+          } else {
+            App.toast(`⚠️ Stock Limit Reached: Only ${availableStock} units in stock (${currentInCart} in cart). You can add at most ${maxCanAdd} more.`, 'warning');
+          }
+          return;
+        }
+
+        if (existingIndex >= 0) {
+          this.cart[existingIndex].qty = newTotalQty;
+          this.cart[existingIndex].total = newTotalQty * this.cart[existingIndex].price;
+          this.cart[existingIndex].availableStock = availableStock;
+        } else {
+          this.cart.push({
+            productId: p.id,
+            name: p.name,
+            sku: p.sku || 'SKU',
+            price: parseFloat(p.sellingPrice) || 0,
+            cost: parseFloat(p.purchasePrice) || 0,
+            availableStock: availableStock,
+            qty: qty,
+            total: qty * (parseFloat(p.sellingPrice) || 0)
+          });
+        }
+
         this.renderCart();
+        await this.onSaleProductSelect(document.getElementById('saleItemSelect'));
+        App.toast(`Added ${qty}x "${p.name}" to cart.`, 'success');
       },
 
       renderCart() {
         const tbody = document.getElementById('saleItemsTableBody');
-        let tot = 0;
-        tbody.innerHTML = this.cart.length === 0 ? `<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Cart is empty.</td></tr>` :
-          this.cart.map((item, idx) => {
-            tot += item.total;
-            return `<tr><td>${item.name}</td><td>${App.formatMoney(item.price)}</td><td>${item.qty}</td><td><strong>${App.formatMoney(item.total)}</strong></td><td><button type="button" onclick="SalesManager.cart.splice(${idx},1);SalesManager.renderCart();" style="border:none;background:transparent;cursor:pointer;">✕</button></td></tr>`;
-          }).join('');
-        document.getElementById('saleGrandTotal').textContent = App.formatMoney(tot);
+        const countEl = document.getElementById('saleCartItemCount');
+        const totalEl = document.getElementById('saleGrandTotal');
+        if (!tbody) return;
+
+        if (this.cart.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:24px;">🛒 Cart is empty. Select a product above to add.</td></tr>`;
+          if (countEl) countEl.textContent = '0 items';
+          if (totalEl) totalEl.textContent = App.formatMoney(0);
+          return;
+        }
+
+        let grandTot = 0;
+        let totalUnits = 0;
+
+        tbody.innerHTML = this.cart.map((item, idx) => {
+          grandTot += item.total;
+          totalUnits += item.qty;
+          const isAtMax = item.qty >= item.availableStock;
+          const stockPillClass = item.availableStock <= 0 ? 'badge-out-of-stock' : (isAtMax ? 'badge-low-stock' : 'badge-in-stock');
+
+          return `
+            <tr>
+              <td>
+                <div style="font-weight:700; color:var(--text-main);">${item.name}</div>
+                <div style="font-size:0.72rem; color:var(--text-muted);"><code>${item.sku}</code></div>
+              </td>
+              <td>${App.formatMoney(item.price)}</td>
+              <td style="text-align:center;">
+                <span class="badge ${stockPillClass}" style="font-size:0.72rem;">${item.availableStock} pcs on hand</span>
+              </td>
+              <td style="text-align:center;">
+                <div style="display:inline-flex; align-items:center; gap:4px;">
+                  <button type="button" class="btn btn-outline btn-xs" style="padding:2px 8px; font-weight:800;" onclick="SalesManager.changeCartItemQty(${idx}, -1)" title="Decrease quantity">-</button>
+                  <input type="number" min="1" max="${item.availableStock}" value="${item.qty}" 
+                    style="width:55px; text-align:center; padding:3px 4px; font-weight:800; font-size:0.82rem;" 
+                    class="form-input" 
+                    onchange="SalesManager.setCartItemQty(${idx}, this.value)" />
+                  <button type="button" class="btn btn-outline btn-xs" style="padding:2px 8px; font-weight:800;" 
+                    onclick="SalesManager.changeCartItemQty(${idx}, 1)" 
+                    ${isAtMax ? 'disabled title="Maximum on-hand stock reached"' : 'title="Increase quantity"'}>+</button>
+                </div>
+                ${isAtMax ? `<div style="font-size:0.65rem; color:var(--warning); font-weight:700; margin-top:2px;">(Max Stock)</div>` : ''}
+              </td>
+              <td style="text-align:right;">
+                <strong style="color:var(--primary); font-size:0.92rem;">${App.formatMoney(item.total)}</strong>
+              </td>
+              <td style="text-align:center;">
+                <button type="button" class="btn-action-icon danger" onclick="SalesManager.removeFromCart(${idx})" title="Remove item">🗑️</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        if (countEl) countEl.textContent = `${this.cart.length} product${this.cart.length > 1 ? 's' : ''} (${totalUnits} pcs)`;
+        if (totalEl) totalEl.textContent = App.formatMoney(grandTot);
+      },
+
+      changeCartItemQty(idx, delta) {
+        if (idx < 0 || idx >= this.cart.length) return;
+        const item = this.cart[idx];
+        const newQty = item.qty + delta;
+
+        if (newQty <= 0) {
+          this.removeFromCart(idx);
+          return;
+        }
+
+        if (newQty > item.availableStock) {
+          App.toast(`⚠️ Cannot increase: Only ${item.availableStock} units of "${item.name}" available in stock!`, 'warning');
+          return;
+        }
+
+        item.qty = newQty;
+        item.total = item.qty * item.price;
+        this.renderCart();
+        this.onSaleProductSelect(document.getElementById('saleItemSelect'));
+      },
+
+      setCartItemQty(idx, valStr) {
+        if (idx < 0 || idx >= this.cart.length) return;
+        const item = this.cart[idx];
+        let val = parseInt(valStr, 10);
+
+        if (isNaN(val) || val <= 0) val = 1;
+
+        if (val > item.availableStock) {
+          val = item.availableStock;
+          App.toast(`⚠️ Quantity capped to max available stock (${item.availableStock} pcs)!`, 'warning');
+        }
+
+        item.qty = val;
+        item.total = item.qty * item.price;
+        this.renderCart();
+        this.onSaleProductSelect(document.getElementById('saleItemSelect'));
+      },
+
+      removeFromCart(idx) {
+        if (idx < 0 || idx >= this.cart.length) return;
+        const removed = this.cart.splice(idx, 1)[0];
+        this.renderCart();
+        this.onSaleProductSelect(document.getElementById('saleItemSelect'));
+        App.toast(`Removed "${removed.name}" from cart.`, 'info');
       },
 
       async saveSale(e) {
         e.preventDefault();
-        if (this.cart.length === 0) return;
+        if (this.cart.length === 0) {
+          App.toast('Cart is empty. Please add products before completing the sale.', 'warning');
+          return;
+        }
+
+        const btnSubmit = document.getElementById('btnSubmitSale');
+        if (btnSubmit) { btnSubmit.disabled = true; btnSubmit.textContent = '⏳ Verifying stock & generating invoice...'; }
+
+        // STRICT PRE-CHECKOUT AUDIT AGAINST LIVE DATABASE
+        for (const item of this.cart) {
+          const freshProd = await DatabaseManager.get('products', item.productId);
+          if (!freshProd) {
+            App.toast(`❌ Product "${item.name}" is no longer available in inventory!`, 'danger');
+            if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.textContent = '✅ Complete Sale & Generate Invoice'; }
+            return;
+          }
+          const actualStock = parseInt(freshProd.currentStock) || 0;
+          if (actualStock < item.qty) {
+            App.toast(`❌ Insufficient stock! "${freshProd.name}" has only ${actualStock} units on hand, but ${item.qty} units requested. Please adjust your cart.`, 'danger');
+            item.availableStock = actualStock;
+            if (item.qty > actualStock) item.qty = Math.max(1, actualStock);
+            item.total = item.qty * item.price;
+            this.renderCart();
+            if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.textContent = '✅ Complete Sale & Generate Invoice'; }
+            return;
+          }
+        }
+
         const sale = {
-          id: 'INV-' + Date.now().toString().slice(-5),
-          customer: document.getElementById('saleCustomer').value || 'Customer',
-          paymentMethod: document.getElementById('salePaymentMethod').value,
+          id: 'INV-' + Date.now().toString().slice(-6),
+          customer: document.getElementById('saleCustomer')?.value || 'Walk-in Customer',
+          paymentMethod: document.getElementById('salePaymentMethod')?.value || 'Card',
           items: [...this.cart],
           totalAmount: this.cart.reduce((s, i) => s + i.total, 0),
           date: new Date().toISOString()
         };
+
+        // Deduct inventory strictly and record audit movements
         for (const item of sale.items) {
           const p = await DatabaseManager.get('products', item.productId);
           if (p) {
-            p.currentStock -= item.qty;
+            const prevStock = parseInt(p.currentStock) || 0;
+            p.currentStock = Math.max(0, prevStock - item.qty);
             await DatabaseManager.put('products', p);
-            await MovementManager.record({ type: 'Sale', productId: p.id, productName: p.name, sku: p.sku, quantity: -item.qty, previousStock: p.currentStock + item.qty, newStock: p.currentStock, reference: sale.id });
+            await MovementManager.record({
+              type: 'Sale',
+              productId: p.id,
+              productName: p.name,
+              sku: p.sku,
+              quantity: -item.qty,
+              previousStock: prevStock,
+              newStock: p.currentStock,
+              reference: sale.id
+            });
           }
         }
+
         await DatabaseManager.put('sales', sale);
+        this.cart = [];
         App.closeModal('modalSale');
-        App.toast(`Sale recorded: ${App.formatMoney(sale.totalAmount)}`, 'success');
+        if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.textContent = '✅ Complete Sale & Generate Invoice'; }
+        App.toast(`🎉 Sale completed & stock updated: ${App.formatMoney(sale.totalAmount)}!`, 'success');
         await App.refreshAllData();
         this.viewInvoice(sale.id);
       },
@@ -7119,19 +8803,340 @@
 
     /* AUDIT & REPORTS */
     const MovementManager = {
-      async record(data) { await DatabaseManager.put('movements', { id: 'MOV-' + Date.now() + '-' + Math.floor(Math.random() * 100), timestamp: new Date().toISOString(), ...data }); },
+      filteredMovements: [],
+      currentPage: 1,
+      pageSize: 25,
+
+      async record(data) {
+        await DatabaseManager.put('movements', {
+          id: 'MOV-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+          timestamp: new Date().toISOString(),
+          ...data
+        });
+      },
+
       async render() {
+        await this.applyFilters();
+      },
+
+      onDateFilterChange() {
+        const val = document.getElementById('movementDateFilter')?.value;
+        const customWrap = document.getElementById('movementCustomDateWrap');
+        if (customWrap) {
+          customWrap.style.display = val === 'custom' ? 'inline-flex' : 'none';
+        }
+        const todayStr = new Date().toISOString().split('T')[0];
+        const startInput = document.getElementById('movementStartDate');
+        const endInput = document.getElementById('movementEndDate');
+        if (val === 'custom') {
+          if (startInput && !startInput.value) {
+            const firstOfMonth = new Date();
+            firstOfMonth.setDate(1);
+            startInput.value = firstOfMonth.toISOString().split('T')[0];
+          }
+          if (endInput && !endInput.value) {
+            endInput.value = todayStr;
+          }
+        }
+        this.currentPage = 1;
+        this.applyFilters();
+      },
+
+      resetFilters() {
+        const searchInput = document.getElementById('movementSearchInput');
+        if (searchInput) searchInput.value = '';
+
+        const typeFilter = document.getElementById('movementTypeFilter');
+        if (typeFilter) typeFilter.value = 'all';
+
+        const dirFilter = document.getElementById('movementDirectionFilter');
+        if (dirFilter) dirFilter.value = 'all';
+
+        const dateFilter = document.getElementById('movementDateFilter');
+        if (dateFilter) dateFilter.value = 'all';
+
+        const customWrap = document.getElementById('movementCustomDateWrap');
+        if (customWrap) customWrap.style.display = 'none';
+
+        const startInput = document.getElementById('movementStartDate');
+        if (startInput) startInput.value = '';
+
+        const endInput = document.getElementById('movementEndDate');
+        if (endInput) endInput.value = '';
+
+        this.currentPage = 1;
+        this.applyFilters();
+      },
+
+      async applyFilters() {
         const list = await DatabaseManager.getAll('movements');
         const tbody = document.getElementById('movementsTableBody');
         if (!tbody) return;
+
+        // Sort latest-first
         list.sort((a, b) => {
           const timeA = new Date(a.timestamp || 0).getTime() || 0;
           const timeB = new Date(b.timestamp || 0).getTime() || 0;
-          return timeB - timeA;
+          if (timeB !== timeA) return timeB - timeA;
+          return (b.id || '').localeCompare(a.id || '');
         });
-        tbody.innerHTML = list.slice(0, 50).map(m => `
-          <tr><td>${(m.timestamp || '').replace('T', ' ').substring(0, 16)}</td><td><strong>${m.productName}</strong></td><td><code>${m.sku}</code></td><td><span class="badge ${m.quantity > 0 ? 'badge-in-stock' : 'badge-out-of-stock'}">${m.type}</span></td><td><strong>${m.quantity > 0 ? '+' : ''}${m.quantity}</strong></td><td>${m.previousStock} → ${m.newStock}</td><td>${m.reference || '—'}</td></tr>
-        `).join('');
+
+        const query = (document.getElementById('movementSearchInput')?.value || '').trim().toLowerCase();
+        const typeFilter = document.getElementById('movementTypeFilter')?.value || 'all';
+        const dirFilter = document.getElementById('movementDirectionFilter')?.value || 'all';
+        const dateFilter = document.getElementById('movementDateFilter')?.value || 'all';
+        const startDateStr = document.getElementById('movementStartDate')?.value || '';
+        const endDateStr = document.getElementById('movementEndDate')?.value || '';
+
+        const now = new Date();
+        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const thisMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const thisYearPrefix = `${now.getFullYear()}`;
+
+        const filtered = list.filter(m => {
+          // 1. Text Search across Product Name, SKU, Type, Reference
+          if (query) {
+            const matchName = (m.productName || '').toLowerCase().includes(query);
+            const matchSku = (m.sku || '').toLowerCase().includes(query);
+            const matchRef = (m.reference || '').toLowerCase().includes(query);
+            const matchType = (m.type || '').toLowerCase().includes(query);
+            if (!matchName && !matchSku && !matchRef && !matchType) return false;
+          }
+
+          // 2. Movement Type Filter
+          if (typeFilter !== 'all') {
+            if (typeFilter === 'Initial Stock') {
+              if (m.type !== 'Initial Stock' && m.type !== 'Import') return false;
+            } else if (m.type !== typeFilter) {
+              return false;
+            }
+          }
+
+          // 3. Direction Filter (Inflow / Outflow)
+          const q = parseInt(m.quantity, 10) || 0;
+          if (dirFilter === 'in' && q <= 0) return false;
+          if (dirFilter === 'out' && q >= 0) return false;
+
+          // 4. Date Horizon Filter
+          const mDate = (m.timestamp || '').split('T')[0];
+          if (dateFilter === 'today') {
+            if (mDate !== todayStr) return false;
+          } else if (dateFilter === 'month') {
+            if (!mDate.startsWith(thisMonthPrefix)) return false;
+          } else if (dateFilter === 'year') {
+            if (!mDate.startsWith(thisYearPrefix)) return false;
+          } else if (dateFilter === 'custom') {
+            if (startDateStr && mDate < startDateStr) return false;
+            if (endDateStr && mDate > endDateStr) return false;
+          }
+
+          return true;
+        });
+
+        this.filteredMovements = filtered;
+
+        // Update Summary KPI Metrics in Toolbar Pill
+        let totalAdded = 0;
+        let totalDeducted = 0;
+        filtered.forEach(m => {
+          const q = parseInt(m.quantity, 10) || 0;
+          if (q > 0) totalAdded += q;
+          else if (q < 0) totalDeducted += Math.abs(q);
+        });
+        const netChange = totalAdded - totalDeducted;
+
+        const countEl = document.getElementById('movementFilteredCount');
+        const addedEl = document.getElementById('movementTotalAdded');
+        const deductedEl = document.getElementById('movementTotalDeducted');
+        const netEl = document.getElementById('movementNetChange');
+
+        if (countEl) countEl.textContent = filtered.length;
+        if (addedEl) addedEl.textContent = `+${totalAdded.toLocaleString()} pcs`;
+        if (deductedEl) deductedEl.textContent = `-${totalDeducted.toLocaleString()} pcs`;
+        if (netEl) {
+          netEl.textContent = `Net: ${netChange >= 0 ? '+' : ''}${netChange.toLocaleString()} pcs`;
+          netEl.style.color = netChange > 0 ? 'var(--success)' : (netChange < 0 ? 'var(--danger)' : 'var(--text-muted)');
+        }
+
+        if (filtered.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:36px; color:var(--text-muted);">🔍 No stock movement records match your search or filter criteria.</td></tr>`;
+          this.renderPagination(0);
+          return;
+        }
+
+        // Pagination slicing
+        const totalPages = Math.ceil(filtered.length / this.pageSize) || 1;
+        if (this.currentPage > totalPages) this.currentPage = totalPages;
+        if (this.currentPage < 1) this.currentPage = 1;
+
+        const startIdx = (this.currentPage - 1) * this.pageSize;
+        const pageItems = filtered.slice(startIdx, startIdx + this.pageSize);
+
+        tbody.innerHTML = pageItems.map(m => {
+          const dObj = new Date(m.timestamp);
+          const dateStr = !isNaN(dObj.getTime())
+            ? `${dObj.getFullYear()}-${String(dObj.getMonth() + 1).padStart(2, '0')}-${String(dObj.getDate()).padStart(2, '0')} ${String(dObj.getHours()).padStart(2, '0')}:${String(dObj.getMinutes()).padStart(2, '0')}:${String(dObj.getSeconds()).padStart(2, '0')}`
+            : (m.timestamp || '').replace('T', ' ').substring(0, 19);
+
+          const q = parseInt(m.quantity, 10) || 0;
+          let typeBadgeClass = 'badge-in-stock';
+          let typeIcon = '⚡';
+          const t = m.type || 'Adjustment';
+
+          if (t === 'Sale') {
+            typeBadgeClass = 'badge-mov-sale';
+            typeIcon = '💳';
+          } else if (t === 'Purchase') {
+            typeBadgeClass = 'badge-mov-purchase';
+            typeIcon = '🛒';
+          } else if (t === 'Stock In') {
+            typeBadgeClass = 'badge-mov-stockin';
+            typeIcon = '📥';
+          } else if (t === 'Stock Out') {
+            typeBadgeClass = 'badge-mov-stockout';
+            typeIcon = '📤';
+          } else if (t === 'Adjustment') {
+            typeBadgeClass = 'badge-mov-adjustment';
+            typeIcon = '⚙️';
+          } else if (t === 'Stocktake') {
+            typeBadgeClass = 'badge-mov-stocktake';
+            typeIcon = '📝';
+          } else if (t === 'Initial Stock' || t === 'Import') {
+            typeBadgeClass = 'badge-mov-import';
+            typeIcon = '📥';
+          }
+
+          const qtyDisplay = q > 0 
+            ? `<strong style="color:var(--success); font-size:0.90rem;">▲ +${q.toLocaleString()} pcs</strong>`
+            : (q < 0 ? `<strong style="color:var(--danger); font-size:0.90rem;">▼ ${q.toLocaleString()} pcs</strong>` : `<span style="color:var(--text-muted);">0 pcs</span>`);
+
+          const prevStock = m.previousStock !== undefined && m.previousStock !== null ? `${m.previousStock}` : '—';
+          const newStock = m.newStock !== undefined && m.newStock !== null ? `${m.newStock} pcs` : '—';
+
+          let refDisplay = '—';
+          if (m.reference) {
+            if (m.reference.startsWith('INV-')) {
+              refDisplay = `<button class="btn btn-outline btn-xs" onclick="SalesManager.viewInvoice('${m.reference}')" title="View Sale Invoice" style="padding:2px 6px;">🧾 ${m.reference}</button>`;
+            } else {
+              refDisplay = `<code style="font-size:0.75rem;">${m.reference}</code>`;
+            }
+          }
+
+          return `
+            <tr>
+              <td style="white-space:nowrap; font-size:0.78rem; color:var(--text-muted);">${dateStr}</td>
+              <td>
+                <div style="font-weight:700; color:var(--text-main); font-size:0.84rem;">${m.productName || 'Product'}</div>
+                <div style="font-size:0.72rem; color:var(--text-muted);"><code>${m.sku || 'SKU'}</code></div>
+              </td>
+              <td>
+                <span class="badge ${typeBadgeClass}">
+                  <span>${typeIcon}</span> ${t}
+                </span>
+              </td>
+              <td style="text-align:center;">${qtyDisplay}</td>
+              <td style="text-align:center;">
+                <div style="display:inline-flex; align-items:center; gap:6px; background:var(--bg-card-alt); padding:3px 8px; border-radius:var(--radius-sm); border:1px solid var(--border-color); font-size:0.76rem; font-weight:700;">
+                  <span style="color:var(--text-muted);">${prevStock}</span>
+                  <span style="color:var(--text-muted); font-size:0.70rem;">➔</span>
+                  <span style="color:var(--primary);">${newStock}</span>
+                </div>
+              </td>
+              <td>${refDisplay}</td>
+            </tr>
+          `;
+        }).join('');
+
+        this.renderPagination(filtered.length);
+      },
+
+      renderPagination(totalCount) {
+        const infoEl = document.getElementById('movementPaginationInfo');
+        const btnsEl = document.getElementById('movementPaginationBtns');
+        if (!infoEl || !btnsEl) return;
+
+        if (totalCount === 0) {
+          infoEl.textContent = 'No records';
+          btnsEl.innerHTML = '';
+          return;
+        }
+
+        const totalPages = Math.ceil(totalCount / this.pageSize);
+        const startItem = (this.currentPage - 1) * this.pageSize + 1;
+        const endItem = Math.min(this.currentPage * this.pageSize, totalCount);
+
+        infoEl.textContent = `Showing ${startItem}–${endItem} of ${totalCount.toLocaleString()} movements`;
+
+        if (totalPages <= 1) {
+          btnsEl.innerHTML = '';
+          return;
+        }
+
+        let html = '';
+        if (this.currentPage > 1) {
+          html += `<button class="btn-page" onclick="MovementManager.goToPage(${this.currentPage - 1})">‹ Prev</button>`;
+        }
+
+        // Page buttons window
+        const startPage = Math.max(1, this.currentPage - 2);
+        const endPage = Math.min(totalPages, this.currentPage + 2);
+
+        if (startPage > 1) {
+          html += `<button class="btn-page" onclick="MovementManager.goToPage(1)">1</button>`;
+          if (startPage > 2) html += `<span style="padding:0 4px; color:var(--text-muted);">…</span>`;
+        }
+
+        for (let p = startPage; p <= endPage; p++) {
+          html += `<button class="btn-page ${p === this.currentPage ? 'active' : ''}" onclick="MovementManager.goToPage(${p})">${p}</button>`;
+        }
+
+        if (endPage < totalPages) {
+          if (endPage < totalPages - 1) html += `<span style="padding:0 4px; color:var(--text-muted);">…</span>`;
+          html += `<button class="btn-page" onclick="MovementManager.goToPage(${totalPages})">${totalPages}</button>`;
+        }
+
+        if (this.currentPage < totalPages) {
+          html += `<button class="btn-page" onclick="MovementManager.goToPage(${this.currentPage + 1})">Next ›</button>`;
+        }
+
+        btnsEl.innerHTML = html;
+      },
+
+      goToPage(page) {
+        this.currentPage = page;
+        this.applyFilters();
+      },
+
+      async exportCSV() {
+        const listToExport = (this.filteredMovements && this.filteredMovements.length > 0)
+          ? this.filteredMovements
+          : await DatabaseManager.getAll('movements');
+
+        if (!listToExport || listToExport.length === 0) {
+          App.toast('No stock movements to export.', 'warning');
+          return;
+        }
+
+        const exportCopy = [...listToExport];
+        exportCopy.sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
+
+        let csv = 'Movement ID,Timestamp,Date,Time,Product Name,SKU,Type,Quantity Change,Previous Stock,New Stock,Reference\n';
+
+        exportCopy.forEach(m => {
+          const dObj = new Date(m.timestamp);
+          const dateStr = !isNaN(dObj.getTime()) ? dObj.toISOString().split('T')[0] : '';
+          const timeStr = !isNaN(dObj.getTime()) ? dObj.toTimeString().split(' ')[0] : '';
+          const qty = parseInt(m.quantity, 10) || 0;
+          const prev = m.previousStock !== undefined ? m.previousStock : '';
+          const next = m.newStock !== undefined ? m.newStock : '';
+
+          csv += `"${m.id || ''}","${m.timestamp || ''}","${dateStr}","${timeStr}","${(m.productName || '').replace(/"/g, '""')}","${(m.sku || '').replace(/"/g, '""')}","${m.type || ''}",${qty},${prev},${next},"${(m.reference || '').replace(/"/g, '""')}"\n`;
+        });
+
+        const todayStr = new Date().toISOString().split('T')[0];
+        const filename = `stock_movements_audit_${todayStr}.csv`;
+        BackupManager.downloadFile(filename, csv, 'text/csv;charset=utf-8;');
+        App.toast(`Exported ${exportCopy.length} stock movement audit records to ${filename}!`, 'success');
       }
     };
 
